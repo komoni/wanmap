@@ -1,30 +1,30 @@
 {
- "est_tokens_high": 69539,
- "est_tokens_low": 48677,
+ "est_tokens_high": 66142,
+ "est_tokens_low": 46299,
  "files": [
   {
-   "bytes": 50487,
-   "chars": 19925,
+   "bytes": 45529,
+   "chars": 18017,
    "label": "AGENTS.md（全体ルール）",
    "lines": 91,
    "path": "AGENTS.md",
-   "share_pct": 28.7
+   "share_pct": 27.2
   },
   {
-   "bytes": 26135,
-   "chars": 13915,
+   "bytes": 25752,
+   "chars": 13744,
    "label": "TOOLS.md（道具メモ）",
    "lines": 117,
    "path": "TOOLS.md",
-   "share_pct": 20.0
+   "share_pct": 20.8
   },
   {
-   "bytes": 28994,
-   "chars": 11232,
+   "bytes": 26229,
+   "chars": 10388,
    "label": "MEMORY.md（長期記憶）",
-   "lines": 91,
+   "lines": 90,
    "path": "MEMORY.md",
-   "share_pct": 16.2
+   "share_pct": 15.7
   },
   {
    "bytes": 26681,
@@ -32,7 +32,7 @@
    "label": "ALIGNMENT（関係の要約）",
    "lines": 38,
    "path": "dreams/alignment/derived/ALIGNMENT_SYNTHESIS.md",
-   "share_pct": 14.1
+   "share_pct": 14.9
   },
   {
    "bytes": 16440,
@@ -40,7 +40,7 @@
    "label": "people INDEX（人の索引）",
    "lines": 59,
    "path": "memory/people/INDEX.md",
-   "share_pct": 12.0
+   "share_pct": 12.7
   },
   {
    "bytes": 9823,
@@ -48,7 +48,7 @@
    "label": "PROACTIVE_PREFERENCES（先回りの好み）",
    "lines": 50,
    "path": "PROACTIVE_PREFERENCES.md",
-   "share_pct": 5.9
+   "share_pct": 6.2
   },
   {
    "bytes": 1455,
@@ -56,7 +56,7 @@
    "label": "SOUL.md（ persona ）",
    "lines": 16,
    "path": "SOUL.md",
-   "share_pct": 1.5
+   "share_pct": 1.6
   },
   {
    "bytes": 882,
@@ -64,26 +64,26 @@
    "label": "groups INDEX（集まりの索引）",
    "lines": 7,
    "path": "memory/groups/INDEX.md",
-   "share_pct": 0.7
+   "share_pct": 0.8
   },
   {
-   "bytes": 350,
-   "chars": 338,
+   "bytes": 97,
+   "chars": 85,
    "label": "USER.md（本人情報）",
-   "lines": 12,
+   "lines": 7,
    "path": "USER.md",
-   "share_pct": 0.5
+   "share_pct": 0.1
   },
   {
-   "bytes": 264,
-   "chars": 254,
+   "bytes": 43,
+   "chars": 33,
    "label": "IDENTITY.md（むーの identity）",
-   "lines": 9,
+   "lines": 4,
    "path": "IDENTITY.md",
-   "share_pct": 0.4
+   "share_pct": 0.0
   }
  ],
- "generated_at": "2026-11-30 22:55 JST",
+ "generated_at": "2026-11-30 23:01 JST",
  "history": [
   {
    "date": "2026-11-30",
@@ -94,16 +94,21 @@
    "date": "2026-11-30",
    "total_bytes": 161511,
    "total_chars": 69539
+  },
+  {
+   "date": "2026-11-30",
+   "total_bytes": 152931,
+   "total_chars": 66142
   }
  ],
  "secondary": {
   "custom_skills": 27,
   "kuro_skills": 10,
-  "memory_bytes": 33538966,
+  "memory_bytes": 33549682,
   "memory_files": 93
  },
- "total_bytes": 161511,
- "total_chars": 69539,
+ "total_bytes": 152931,
+ "total_chars": 66142,
  "zone": "警戒",
  "zone_note": "毎回の文脈をかなり圧迫している"
 }
