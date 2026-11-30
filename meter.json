@@ -1,58 +1,65 @@
 {
- "est_tokens_high": 65986,
- "est_tokens_low": 46190,
+ "est_tokens_high": 64516,
+ "est_tokens_low": 45161,
  "files": [
   {
-   "bytes": 45529,
-   "chars": 18017,
+   "bytes": 44746,
+   "chars": 17610,
+   "kind": "hand",
    "label": "AGENTS.md（全体ルール）",
-   "lines": 91,
+   "lines": 89,
    "path": "AGENTS.md",
    "share_pct": 27.3
   },
   {
    "bytes": 25752,
    "chars": 13744,
+   "kind": "hand",
    "label": "TOOLS.md（道具メモ）",
    "lines": 117,
    "path": "TOOLS.md",
-   "share_pct": 20.8
-  },
-  {
-   "bytes": 25675,
-   "chars": 10232,
-   "label": "MEMORY.md（長期記憶）",
-   "lines": 90,
-   "path": "MEMORY.md",
-   "share_pct": 15.5
+   "share_pct": 21.3
   },
   {
    "bytes": 26681,
    "chars": 9829,
+   "kind": "gen",
    "label": "ALIGNMENT（関係の要約）",
    "lines": 38,
    "path": "dreams/alignment/derived/ALIGNMENT_SYNTHESIS.md",
-   "share_pct": 14.9
+   "share_pct": 15.2
+  },
+  {
+   "bytes": 24440,
+   "chars": 9805,
+   "kind": "hand",
+   "label": "MEMORY.md（長期記憶）",
+   "lines": 90,
+   "path": "MEMORY.md",
+   "share_pct": 15.2
   },
   {
    "bytes": 16440,
    "chars": 8367,
+   "kind": "gen",
    "label": "people INDEX（人の索引）",
    "lines": 59,
    "path": "memory/people/INDEX.md",
-   "share_pct": 12.7
+   "share_pct": 13.0
   },
   {
-   "bytes": 9823,
-   "chars": 4122,
+   "bytes": 8289,
+   "chars": 3486,
+   "kind": "hand",
    "label": "PROACTIVE_PREFERENCES（先回りの好み）",
-   "lines": 50,
+   "lines": 48,
    "path": "PROACTIVE_PREFERENCES.md",
-   "share_pct": 6.2
+   "share_pct": 5.4
   },
   {
    "bytes": 1455,
    "chars": 1051,
+   "kind": "hand",
    "label": "SOUL.md（ persona ）",
    "lines": 16,
    "path": "SOUL.md",
@@ -61,6 +68,7 @@
   {
    "bytes": 882,
    "chars": 506,
+   "kind": "gen",
    "label": "groups INDEX（集まりの索引）",
    "lines": 7,
    "path": "memory/groups/INDEX.md",
@@ -69,6 +77,7 @@
   {
    "bytes": 97,
    "chars": 85,
+   "kind": "hand",
    "label": "USER.md（本人情報）",
    "lines": 7,
    "path": "USER.md",
@@ -77,13 +86,17 @@
   {
    "bytes": 43,
    "chars": 33,
+   "kind": "hand",
    "label": "IDENTITY.md（むーの identity）",
    "lines": 4,
    "path": "IDENTITY.md",
    "share_pct": 0.1
   }
  ],
- "generated_at": "2026-11-30 23:02 JST",
+ "generated_at": "2026-11-30 23:09 JST",
+ "generated_chars": 18702,
+ "handwritten_budget": 40000,
+ "handwritten_chars": 45814,
  "history": [
   {
    "date": "2026-11-30",
@@ -109,16 +122,23 @@
    "date": "2026-11-30",
    "total_bytes": 152377,
    "total_chars": 65986
+  },
+  {
+   "date": "2026-11-30",
+   "handwritten_chars": 45814,
+   "total_bytes": 148825,
+   "total_chars": 64516
   }
  ],
+ "over_budget": true,
  "secondary": {
   "custom_skills": 27,
   "kuro_skills": 10,
-  "memory_bytes": 33556972,
+  "memory_bytes": 33578243,
   "memory_files": 93
  },
- "total_bytes": 152377,
- "total_chars": 65986,
+ "total_bytes": 148825,
+ "total_chars": 64516,
  "zone": "警戒",
  "zone_note": "毎回の文脈をかなり圧迫している"
 }
