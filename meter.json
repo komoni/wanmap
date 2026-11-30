@@ -1,6 +1,6 @@
 {
- "est_tokens_high": 64516,
- "est_tokens_low": 45161,
+ "est_tokens_high": 60141,
+ "est_tokens_low": 42098,
  "files": [
   {
    "bytes": 44746,
@@ -9,7 +9,7 @@
    "label": "AGENTS.md（全体ルール）",
    "lines": 89,
    "path": "AGENTS.md",
-   "share_pct": 27.3
+   "share_pct": 29.3
   },
   {
    "bytes": 25752,
@@ -18,7 +18,7 @@
    "label": "TOOLS.md（道具メモ）",
    "lines": 117,
    "path": "TOOLS.md",
-   "share_pct": 21.3
+   "share_pct": 22.9
   },
   {
    "bytes": 26681,
@@ -27,25 +27,25 @@
    "label": "ALIGNMENT（関係の要約）",
    "lines": 38,
    "path": "dreams/alignment/derived/ALIGNMENT_SYNTHESIS.md",
-   "share_pct": 15.2
+   "share_pct": 16.3
   },
   {
-   "bytes": 24440,
-   "chars": 9805,
-   "kind": "hand",
-   "label": "MEMORY.md（長期記憶）",
-   "lines": 90,
-   "path": "MEMORY.md",
-   "share_pct": 15.2
-  },
-  {
-   "bytes": 16440,
-   "chars": 8367,
+   "bytes": 16556,
+   "chars": 8465,
    "kind": "gen",
    "label": "people INDEX（人の索引）",
    "lines": 59,
    "path": "memory/people/INDEX.md",
-   "share_pct": 13.0
+   "share_pct": 14.1
+  },
+  {
+   "bytes": 13109,
+   "chars": 5332,
+   "kind": "hand",
+   "label": "MEMORY.md（長期記憶）",
+   "lines": 61,
+   "path": "MEMORY.md",
+   "share_pct": 8.9
   },
   {
    "bytes": 8289,
@@ -54,7 +54,7 @@
    "label": "PROACTIVE_PREFERENCES（先回りの好み）",
    "lines": 48,
    "path": "PROACTIVE_PREFERENCES.md",
-   "share_pct": 5.4
+   "share_pct": 5.8
   },
   {
    "bytes": 1455,
@@ -63,7 +63,7 @@
    "label": "SOUL.md（ persona ）",
    "lines": 16,
    "path": "SOUL.md",
-   "share_pct": 1.6
+   "share_pct": 1.7
   },
   {
    "bytes": 882,
@@ -93,10 +93,10 @@
    "share_pct": 0.1
   }
  ],
- "generated_at": "2026-11-30 23:09 JST",
- "generated_chars": 18702,
+ "generated_at": "2026-12-01 00:05 JST",
+ "generated_chars": 18800,
  "handwritten_budget": 40000,
- "handwritten_chars": 45814,
+ "handwritten_chars": 41341,
  "history": [
   {
    "date": "2026-11-30",
@@ -128,17 +128,23 @@
    "handwritten_chars": 45814,
    "total_bytes": 148825,
    "total_chars": 64516
+  },
+  {
+   "date": "2026-12-01",
+   "handwritten_chars": 41341,
+   "total_bytes": 137610,
+   "total_chars": 60141
   }
  ],
  "over_budget": true,
  "secondary": {
   "custom_skills": 27,
   "kuro_skills": 10,
-  "memory_bytes": 33578243,
-  "memory_files": 93
+  "memory_bytes": 33690260,
+  "memory_files": 94
  },
- "total_bytes": 148825,
- "total_chars": 64516,
+ "total_bytes": 137610,
+ "total_chars": 60141,
  "zone": "警戒",
  "zone_note": "毎回の文脈をかなり圧迫している"
 }
