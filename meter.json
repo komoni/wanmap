@@ -1,0 +1,104 @@
+{
+ "est_tokens_high": 73556,
+ "est_tokens_low": 51489,
+ "files": [
+  {
+   "bytes": 52383,
+   "chars": 20779,
+   "label": "AGENTS.md（全体ルール）",
+   "lines": 91,
+   "path": "AGENTS.md",
+   "share_pct": 28.2
+  },
+  {
+   "bytes": 28728,
+   "chars": 15321,
+   "label": "TOOLS.md（道具メモ）",
+   "lines": 123,
+   "path": "TOOLS.md",
+   "share_pct": 20.8
+  },
+  {
+   "bytes": 31304,
+   "chars": 12083,
+   "label": "MEMORY.md（長期記憶）",
+   "lines": 90,
+   "path": "MEMORY.md",
+   "share_pct": 16.4
+  },
+  {
+   "bytes": 26681,
+   "chars": 9829,
+   "label": "ALIGNMENT（関係の要約）",
+   "lines": 38,
+   "path": "dreams/alignment/derived/ALIGNMENT_SYNTHESIS.md",
+   "share_pct": 13.4
+  },
+  {
+   "bytes": 16812,
+   "chars": 8495,
+   "label": "people INDEX（人の索引）",
+   "lines": 59,
+   "path": "memory/people/INDEX.md",
+   "share_pct": 11.5
+  },
+  {
+   "bytes": 10882,
+   "chars": 4900,
+   "label": "PROACTIVE_PREFERENCES（先回りの好み）",
+   "lines": 51,
+   "path": "PROACTIVE_PREFERENCES.md",
+   "share_pct": 6.7
+  },
+  {
+   "bytes": 1455,
+   "chars": 1051,
+   "label": "SOUL.md（ persona ）",
+   "lines": 16,
+   "path": "SOUL.md",
+   "share_pct": 1.4
+  },
+  {
+   "bytes": 882,
+   "chars": 506,
+   "label": "groups INDEX（集まりの索引）",
+   "lines": 7,
+   "path": "memory/groups/INDEX.md",
+   "share_pct": 0.7
+  },
+  {
+   "bytes": 350,
+   "chars": 338,
+   "label": "USER.md（本人情報）",
+   "lines": 12,
+   "path": "USER.md",
+   "share_pct": 0.5
+  },
+  {
+   "bytes": 264,
+   "chars": 254,
+   "label": "IDENTITY.md（むーの identity）",
+   "lines": 9,
+   "path": "IDENTITY.md",
+   "share_pct": 0.3
+  }
+ ],
+ "generated_at": "2026-11-30 22:34 JST",
+ "history": [
+  {
+   "date": "2026-11-30",
+   "total_bytes": 169741,
+   "total_chars": 73556
+  }
+ ],
+ "secondary": {
+  "custom_skills": 27,
+  "kuro_skills": 10,
+  "memory_bytes": 33437271,
+  "memory_files": 93
+ },
+ "total_bytes": 169741,
+ "total_chars": 73556,
+ "zone": "警戒",
+ "zone_note": "毎回の文脈をかなり圧迫している"
+}
