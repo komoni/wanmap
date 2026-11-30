@@ -1,6 +1,6 @@
 {
- "est_tokens_high": 66012,
- "est_tokens_low": 46208,
+ "est_tokens_high": 65986,
+ "est_tokens_low": 46190,
  "files": [
   {
    "bytes": 45529,
@@ -19,8 +19,8 @@
    "share_pct": 20.8
   },
   {
-   "bytes": 25771,
-   "chars": 10258,
+   "bytes": 25675,
+   "chars": 10232,
    "label": "MEMORY.md（長期記憶）",
    "lines": 90,
    "path": "MEMORY.md",
@@ -80,10 +80,10 @@
    "label": "IDENTITY.md（むーの identity）",
    "lines": 4,
    "path": "IDENTITY.md",
-   "share_pct": 0.0
+   "share_pct": 0.1
   }
  ],
- "generated_at": "2026-11-30 23:01 JST",
+ "generated_at": "2026-11-30 23:02 JST",
  "history": [
   {
    "date": "2026-11-30",
@@ -104,6 +104,11 @@
    "date": "2026-11-30",
    "total_bytes": 152473,
    "total_chars": 66012
+  },
+  {
+   "date": "2026-11-30",
+   "total_bytes": 152377,
+   "total_chars": 65986
   }
  ],
  "secondary": {
@@ -112,8 +117,8 @@
   "memory_bytes": 33556972,
   "memory_files": 93
  },
- "total_bytes": 152473,
- "total_chars": 66012,
+ "total_bytes": 152377,
+ "total_chars": 65986,
  "zone": "警戒",
  "zone_note": "毎回の文脈をかなり圧迫している"
 }
