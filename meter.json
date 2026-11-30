@@ -1,6 +1,6 @@
 {
- "est_tokens_high": 66142,
- "est_tokens_low": 46299,
+ "est_tokens_high": 66012,
+ "est_tokens_low": 46208,
  "files": [
   {
    "bytes": 45529,
@@ -8,7 +8,7 @@
    "label": "AGENTS.md（全体ルール）",
    "lines": 91,
    "path": "AGENTS.md",
-   "share_pct": 27.2
+   "share_pct": 27.3
   },
   {
    "bytes": 25752,
@@ -19,12 +19,12 @@
    "share_pct": 20.8
   },
   {
-   "bytes": 26229,
-   "chars": 10388,
+   "bytes": 25771,
+   "chars": 10258,
    "label": "MEMORY.md（長期記憶）",
    "lines": 90,
    "path": "MEMORY.md",
-   "share_pct": 15.7
+   "share_pct": 15.5
   },
   {
    "bytes": 26681,
@@ -99,16 +99,21 @@
    "date": "2026-11-30",
    "total_bytes": 152931,
    "total_chars": 66142
+  },
+  {
+   "date": "2026-11-30",
+   "total_bytes": 152473,
+   "total_chars": 66012
   }
  ],
  "secondary": {
   "custom_skills": 27,
   "kuro_skills": 10,
-  "memory_bytes": 33549682,
+  "memory_bytes": 33556972,
   "memory_files": 93
  },
- "total_bytes": 152931,
- "total_chars": 66142,
+ "total_bytes": 152473,
+ "total_chars": 66012,
  "zone": "警戒",
  "zone_note": "毎回の文脈をかなり圧迫している"
 }
