@@ -1,0 +1,42 @@
+# Mac（Intel）の iOS シミュレーターへ入れるための x86_64 シミュレーター用ビルド。
+# TestFlight 用とは別物で、署名なし。手動実行（workflow_dispatch）の時だけ動く。
+# 成果物 WanMap.app を artifact として上げ、Mac 側で受け取って simctl install する。
+name: simulator-build
+on:
+  workflow_dispatch:
+jobs:
+  build-sim:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select latest Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        working-directory: WanMap
+        run: xcodegen generate
+      - name: Build for iOS Simulator (x86_64, no signing)
+        working-directory: WanMap
+        run: |
+          xcodebuild build \
+            -project WanMap.xcodeproj \
+            -scheme WanMap \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/sim \
+            ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Package .app
+        working-directory: WanMap
+        run: |
+          cd build/sim/Build/Products/Debug-iphonesimulator
+          ditto -c -k --sequesterRsrc --keepParent WanMap.app "$GITHUB_WORKSPACE/WanMap-sim-x86_64.zip"
+          ls -la "$GITHUB_WORKSPACE/WanMap-sim-x86_64.zip"
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WanMap-sim-x86_64
+          path: WanMap-sim-x86_64.zip
+          retention-days: 7
