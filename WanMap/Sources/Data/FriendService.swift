@@ -29,7 +29,7 @@ final class FriendService {
     @ObservationIgnored private var listeners: [ListenerRegistration] = []
     /// 友達ごとの users 文書リスナー（写真チップ、2026-12-01。設計の案A：
     /// 写真・犬種・表示名の変更が即時に届くよう、取得でなく購読にする）
-    @ObservationIgnored private var profileListeners: [String: ListenerRegistration] = []
+    @ObservationIgnored private var profileListeners: [String: ListenerRegistration] = [:]
 
     // スナップショットの合成材料
     @ObservationIgnored private var incomingRelations: [FriendRelation] = []
