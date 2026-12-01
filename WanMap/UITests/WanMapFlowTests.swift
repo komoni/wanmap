@@ -972,9 +972,17 @@ final class WanMapFlowTests: XCTestCase {
         launchAndSettleOnCalendar()
         openSettings()
 
-        // チップの種類を「犬種アイコン」へ（Picker はメニュー形式）
+        // チップの種類を「犬種アイコン」へ（Picker はメニュー形式）。
+        // 写真の設定行が増えて「自分の犬」セクションが伸びた分、ピッカーは
+        // 初期表示の遅延描画範囲の外に出た。List では画面外の行は階層に
+        // 存在しないため、スクロールしながら出現を待つ（事例22・23）
         let chipPicker = app.buttons["markerChipStylePicker"]
-        XCTAssertTrue(chipPicker.waitForExistence(timeout: 10),
+        var pickerAttempts = 0
+        while !(chipPicker.exists && chipPicker.isHittable) && pickerAttempts < 8 {
+            app.swipeUp()
+            pickerAttempts += 1
+        }
+        XCTAssertTrue(chipPicker.exists && chipPicker.isHittable,
                       "チップの種類のピッカーが見つかりませんでした")
         chipPicker.tap()
         let breedIconItem = app.buttons["犬種アイコン"]
@@ -1239,10 +1247,20 @@ final class WanMapFlowTests: XCTestCase {
         }
         XCTAssertTrue(photoButton.exists, "写真の設定ボタンが見つかりませんでした")
 
-        // チップの種類を「写真」へ。行が画面下端に半分出た状態では
-        // タップが効かない（フロー10の後片付けと同じ教訓）ため、
-        // 下端に余裕ができる位置までスクロールしてからタップする
+        // チップの種類を「写真」へ。ピッカーは写真ボタンのさらに下に
+        // あり、遅延描画で階層に無いことがあるため、まず写真ボタン側と
+        // 同じ形でスクロールしながら出現を待つ（事例22・23）
         let chipPicker = app.buttons["markerChipStylePicker"]
+        var appearScrolls = 0
+        while !chipPicker.exists && appearScrolls < 6 {
+            app.swipeUp()
+            appearScrolls += 1
+        }
+        XCTAssertTrue(chipPicker.exists,
+                      "チップの種類のピッカーが見つかりませんでした")
+        // 行が画面下端に半分出た状態ではタップが効かない（フロー10の
+        // 後片付けと同じ教訓）ため、下端に余裕ができる位置まで
+        // スクロールしてからタップする
         let window = app.windows.firstMatch
         var pickerScrolls = 0
         while chipPicker.exists
