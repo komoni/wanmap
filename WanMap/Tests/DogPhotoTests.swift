@@ -106,13 +106,22 @@ final class DogPhotoTests: XCTestCase {
 
     func testProcessor_切り抜き範囲を指定するとその範囲が残る() throws {
         let image = halfColorImage()
-        // 左半分（赤）の中央を切り抜く
+        // 左半分（赤）の内側だけを切り抜く。中心が赤青の境界に乗らない範囲にし、
+        // 左右反転のような取り違えも検出できる形にする
         let data = try XCTUnwrap(DogPhotoProcessor.chipJPEG(
-            from: image, squareRect: CGRect(x: 100, y: 100, width: 200, height: 200)))
+            from: image, squareRect: CGRect(x: 0, y: 100, width: 200, height: 200)))
         let decoded = try XCTUnwrap(UIImage(data: data))
         let pixel = centerPixel(of: decoded)
         XCTAssertGreaterThan(pixel.r, 150, "赤側が切り抜かれていること: \(pixel)")
         XCTAssertLessThan(pixel.b, 100, "青が混ざっていないこと: \(pixel)")
+
+        // 右半分（青）を切り抜くと青になることも対で確認する
+        let blueData = try XCTUnwrap(DogPhotoProcessor.chipJPEG(
+            from: image, squareRect: CGRect(x: 200, y: 100, width: 200, height: 200)))
+        let blueDecoded = try XCTUnwrap(UIImage(data: blueData))
+        let bluePixel = centerPixel(of: blueDecoded)
+        XCTAssertGreaterThan(bluePixel.b, 150, "青側が切り抜かれていること: \(bluePixel)")
+        XCTAssertLessThan(bluePixel.r, 100, "赤が混ざっていないこと: \(bluePixel)")
     }
 
     // MARK: - 自分の写真（DogPhotoStore）
