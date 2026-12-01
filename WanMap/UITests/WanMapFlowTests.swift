@@ -1024,7 +1024,17 @@ final class WanMapFlowTests: XCTestCase {
             scrolls += 1
         }
         redCell.tap()
-        XCTAssertTrue(app.staticTexts["柴犬・赤"].waitForExistence(timeout: 10),
+        // 要約はセクション先頭のプレビュー行に出る。ピッカー探索で
+        // リストを下げた分、プレビュー行は画面の上外へ出て階層に無い
+        // ことがあるため、上へ戻しながら出現を待つ（事例22・23の同型。
+        // 選択自体は反映されているのに要約だけ見つからない、が実際の落ち方）
+        let summary = app.staticTexts["柴犬・赤"]
+        var summaryScrolls = 0
+        while !summary.exists && summaryScrolls < 4 {
+            app.swipeDown()
+            summaryScrolls += 1
+        }
+        XCTAssertTrue(summary.waitForExistence(timeout: 10),
                       "要約が「柴犬・赤」になりませんでした")
         attachScreenshot("flow10-breed-setting")
 
