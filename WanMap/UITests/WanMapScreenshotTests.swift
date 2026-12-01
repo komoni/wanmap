@@ -85,19 +85,23 @@ final class WanMapScreenshotTests: XCTestCase {
     /// ④ カレンダーで予定のある日をタップした日別予定
     func test04_dayPlans() throws {
         launchAndSettleOnCalendar()
-        // シードでは「今日」と「直近の土曜」のセルに SKドッグラン が出る。どちらでもよい。
-        // セル内では場所名が「SK...」のように省略表示されるため、完全一致ではなく
-        // 前方一致で探す（省略表示でも省略されていないラベルでも拾える）。
-        let planText = app.staticTexts.matching(
-            NSPredicate(format: "label BEGINSWITH 'SK'")).firstMatch
-        XCTAssertTrue(planText.waitForExistence(timeout: 15),
-                      "予定のある日のセル（SKドッグラン）が見つかりませんでした")
-        // 小さいキャプション文字でヒット可能と判定されない場合は、中心座標でタップする
-        if planText.isHittable {
-            planText.tap()
-        } else {
-            planText.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        }
+        // シードでは「今日」のセルに必ず SKドッグラン が出る。今日のセルを
+        // 日セル専用識別子（calendarDayCell-yyyy-MM-dd）で直接掴む
+        // （フローテストの openDayPlans と同じ形。識別子は実行日から
+        // 組み立てるので月跨ぎに左右されない）。
+        // 以前は「SK」で始まるテキストの先頭一致で探していたが、月初めは
+        // 階層の先頭が前月ブロック末尾（昨日の終了イベント）のセルになり、
+        // 画面外セルの座標タップが空振りしてシートが開かなかった
+        // （2026-12-01 の CI で実発生した月跨ぎ起因の失敗）。
+        let gregorian = Calendar(identifier: .gregorian)
+        let c = gregorian.dateComponents([.year, .month, .day], from: Date())
+        let identifier = String(format: "calendarDayCell-%04d-%02d-%02d",
+                                c.year ?? 0, c.month ?? 0, c.day ?? 0)
+        let todayCell = app.descendants(matching: .any)
+            .matching(identifier: identifier).firstMatch
+        XCTAssertTrue(todayCell.waitForExistence(timeout: 15),
+                      "今日のセル（\(identifier)）が見つかりませんでした")
+        todayCell.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         // 日別予定シートのタイトルは「M月d日（E）」形式（例：11月5日（水））。
         // ナビゲーションバーの label 属性での照合は実装依存で不安定なため、
         // タイトル文字列そのもので待つ。「月」と「日」を両方含むテキストは
@@ -194,17 +198,22 @@ final class WanMapScreenshotTests: XCTestCase {
     // MARK: - 月表示の月ブロック（2026-11-14、純正カレンダー方式へ作り替え）
 
     /// ⑩ カレンダー：既定の見た目（2段＋コーラル）で、月表示が今月の
-    /// 月ブロックから始まることの撮影。ここでは月のタイトルと初期表示を確認する
+    /// 月ブロックから始まることの撮影。ここでは月のタイトルと初期表示を確認する。
+    /// タイトルは実行日の年月から組み立てる（「2026年11月」固定だった頃は
+    /// 月跨ぎで落ちたため相対化した）
     func test10_designCalendarMonthBlock() throws {
         launchAndSettleOnCalendar()
-        XCTAssertTrue(app.buttons["2026年11月"].waitForExistence(timeout: 10),
-                      "2026年11月のタイトルが見つかりませんでした")
+        let title = monthTitle(for: Date())
+        XCTAssertTrue(app.buttons[title].waitForExistence(timeout: 10),
+                      "\(title)のタイトルが見つかりませんでした")
         attachScreenshot("design-calendar-monthblock")
     }
 
-    /// ⑪ カレンダー：前月ボタン×3の連打で2026年8月へ正しく移動し、
-    /// 月ブロックで表示されることの撮影（連打は要求月の加減算で処理する設計の担保）
-    func test11_designCalendarAugustBlock() throws {
+    /// ⑪ カレンダー：前月ボタン×3の連打で3か月前へ正しく移動し、
+    /// 月ブロックで表示されることの撮影（連打は要求月の加減算で処理する設計の担保）。
+    /// 移動先のタイトルは実行日から3か月前を組み立てる（「2026年8月」固定
+    /// だった頃は月跨ぎで落ちたため相対化し、関数名・撮影名も実態に合わせた）
+    func test11_designCalendarMinus3MonthsBlock() throws {
         launchAndSettleOnCalendar()
         let prevButton = app.buttons["calendarPrevMonthButton"]
         XCTAssertTrue(prevButton.waitForExistence(timeout: 15),
@@ -212,9 +221,12 @@ final class WanMapScreenshotTests: XCTestCase {
         for _ in 0..<3 {
             prevButton.tap()
         }
-        XCTAssertTrue(app.buttons["2026年8月"].waitForExistence(timeout: 10),
-                      "2026年8月のタイトルが見つかりませんでした")
-        attachScreenshot("design-calendar-august")
+        let gregorian = Calendar(identifier: .gregorian)
+        let target = gregorian.date(byAdding: .month, value: -3, to: Date()) ?? Date()
+        let title = monthTitle(for: target)
+        XCTAssertTrue(app.buttons[title].waitForExistence(timeout: 10),
+                      "\(title)のタイトルが見つかりませんでした")
+        attachScreenshot("design-calendar-minus3months")
     }
 
     // MARK: - 犬種アイコン（自分の犬の設定とチップの種類）
@@ -346,6 +358,15 @@ final class WanMapScreenshotTests: XCTestCase {
     }
 
     // MARK: - 共通処理
+
+    /// 実行日の年月から、カレンダーの年月タイトル（例「2026年12月」）を
+    /// 組み立てる。アプリ側の表記（DateFormatter「yyyy年M月」）に合わせ、
+    /// 暦は Gregorian 固定で取り出す（端末設定の和暦等に左右されないため）
+    private func monthTitle(for date: Date) -> String {
+        let gregorian = Calendar(identifier: .gregorian)
+        let c = gregorian.dateComponents([.year, .month], from: date)
+        return "\(c.year ?? 0)年\(c.month ?? 0)月"
+    }
 
     /// ヘッダー要素が画面（window）の内側に収まっていることの回帰ガード。
     /// CI #49 で、1段では今日ボタンが左端で切れ設定ボタンが画面外へ出て、
