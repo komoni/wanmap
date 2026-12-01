@@ -34,6 +34,27 @@ final class MarkerSettingsTests: XCTestCase {
         XCTAssertEqual(reloaded.chipStyle, .breedIcon)
     }
 
+    func testChipStyle_写真が保存されて読み直せる() {
+        let settings = MarkerSettings(defaults: defaults)
+        settings.chipStyle = .photo
+        let reloaded = MarkerSettings(defaults: defaults)
+        XCTAssertEqual(reloaded.chipStyle, .photo)
+    }
+
+    func testChipStyle_写真の表示名は写真() {
+        // 設定の Picker の選択肢ラベル（UIテストもこの文言で探す）
+        XCTAssertEqual(MarkerChipStyle.photo.displayName, "写真")
+        XCTAssertEqual(MarkerChipStyle.allCases.count, 3)
+    }
+
+    func testLaunchArgument_写真の強制は保存値より優先し保存されない() {
+        let settings = MarkerSettings(defaults: defaults,
+                                      launchArguments: ["-wmChipStyle", "photo"])
+        XCTAssertEqual(settings.chipStyle, .photo)
+        let reloaded = MarkerSettings(defaults: defaults)
+        XCTAssertEqual(reloaded.chipStyle, .breedIcon, "起動引数の上書きは保存されないこと")
+    }
+
     func testBreedSort_変更が保存されて読み直せる() {
         let settings = MarkerSettings(defaults: defaults)
         settings.breedSort = .kana

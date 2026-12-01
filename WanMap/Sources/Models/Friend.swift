@@ -15,6 +15,11 @@ struct AppUser: Codable, Identifiable, Equatable {
     var breedId: String? = nil
     /// 毛色（その犬種の colors のID）。犬種と組で意味を持つ
     var dogColorId: String? = nil
+    /// 犬の写真の版数（写真チップ、2026-12-01）。サーバーの users 文書の
+    /// dogPhotoVersion の写しで、友達側の写真キャッシュの無効化キー。
+    /// 写真本体（Data）はこの値型には持たせず、DogPhotoStore のキャッシュが持つ。
+    /// nil は「版数の情報が無い」（未取得・端末内モック等）
+    var dogPhotoVersion: Int? = nil
 
     var publicId: String { appIssuedId }
 }

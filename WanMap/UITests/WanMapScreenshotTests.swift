@@ -321,6 +321,30 @@ final class WanMapScreenshotTests: XCTestCase {
         attachScreenshot("curtain-preview-calendar")
     }
 
+    // MARK: - 写真チップ（2026-12-01）
+
+    /// ⑱ 設定画面：チップの種類＝写真（起動引数で強制）で、
+    /// 「自分の犬」の写真の設定導線が見える位置で撮影する。
+    /// 写真未設定の初期状態（犬種アイコンのプレビュー＋「設定する」）を写す
+    func test18_settingsPhotoChip() throws {
+        app.launchArguments += ["-wmChipStyle", "photo"]
+        launchAndSettleOnCalendar()
+        let settingsButton = app.buttons["calendarSettingsButton"]
+        XCTAssertTrue(settingsButton.waitForExistence(timeout: 15),
+                      "設定ボタンが見つかりませんでした")
+        settingsButton.tap()
+        XCTAssertTrue(app.navigationBars["設定"].waitForExistence(timeout: 15),
+                      "設定画面が開きませんでした")
+        let photoButton = app.buttons["dogPhotoSetButton"]
+        var attempts = 0
+        while !photoButton.exists && attempts < 4 {
+            app.swipeUp()
+            attempts += 1
+        }
+        XCTAssertTrue(photoButton.exists, "写真の設定ボタンが見つかりませんでした")
+        attachScreenshot("settings-photo-chip")
+    }
+
     // MARK: - 共通処理
 
     /// ヘッダー要素が画面（window）の内側に収まっていることの回帰ガード。

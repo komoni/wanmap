@@ -74,13 +74,17 @@ enum BreedSort: String, CaseIterable {
 }
 
 /// 地図チップの種類（設定で選ぶ。既定は頭文字＝現状の表示）
+/// 写真（photo）は写真チップ機能（2026-12-01）：自分の犬の写真を
+/// users 文書経由で友達と共有し、チップに出す。写真が無い犬は
+/// 犬種アイコン→頭文字の順に倒れる（DogMapView の解決）。
 enum MarkerChipStyle: String, CaseIterable {
-    case initial, breedIcon
+    case initial, breedIcon, photo
 
     var displayName: String {
         switch self {
         case .initial: return "頭文字"
         case .breedIcon: return "犬種アイコン"
+        case .photo: return "写真"
         }
     }
 }

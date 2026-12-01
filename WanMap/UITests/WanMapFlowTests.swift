@@ -1218,6 +1218,61 @@ final class WanMapFlowTests: XCTestCase {
                       "未サインインの案内が出ていませんでした")
     }
 
+    // MARK: - フロー17：写真チップの設定（2026-12-01）
+
+    /// 設定の「自分の犬」に写真の設定ボタンがあり、チップの種類に
+    /// 「写真」を選べることを確認する。写真そのものの選択は端末の
+    /// フォトピッカー依存のため、このフローでは導線の存在と種類の
+    /// 切り替えまでを担う（加工・保存・同期は単体テストが担う）。
+    /// 最後にチップの種類を「犬種アイコン」（アプリの既定）へ戻す。
+    func test17_photoChipStyleSetting() throws {
+        launchAndSettleOnCalendar()
+        openSettings()
+
+        // 自分の犬セクションの写真ボタン（List の遅延描画に合わせ、
+        // スクロールしながら出現を待つ。事例22・23）
+        let photoButton = app.buttons["dogPhotoSetButton"]
+        var photoScrolls = 0
+        while !photoButton.exists && photoScrolls < 6 {
+            app.swipeUp()
+            photoScrolls += 1
+        }
+        XCTAssertTrue(photoButton.exists, "写真の設定ボタンが見つかりませんでした")
+
+        // チップの種類を「写真」へ。行が画面下端に半分出た状態では
+        // タップが効かない（フロー10の後片付けと同じ教訓）ため、
+        // 下端に余裕ができる位置までスクロールしてからタップする
+        let chipPicker = app.buttons["markerChipStylePicker"]
+        let window = app.windows.firstMatch
+        var pickerScrolls = 0
+        while chipPicker.exists
+                && chipPicker.frame.maxY > window.frame.maxY - 80
+                && pickerScrolls < 8 {
+            app.swipeUp()
+            pickerScrolls += 1
+        }
+        XCTAssertTrue(chipPicker.waitForExistence(timeout: 10),
+                      "チップの種類のピッカーが見つかりませんでした")
+        chipPicker.tap()
+        let photoItem = app.buttons["写真"]
+        XCTAssertTrue(photoItem.waitForExistence(timeout: 10),
+                      "「写真」の選択肢が出ませんでした")
+        photoItem.tap()
+        attachScreenshot("flow17-photo-chip-style")
+
+        // 後片付け：チップの種類を「犬種アイコン」に戻す
+        if chipPicker.isHittable {
+            chipPicker.tap()
+            let breedIconItem = app.buttons["犬種アイコン"]
+            if breedIconItem.waitForExistence(timeout: 10) {
+                breedIconItem.tap()
+            }
+        }
+        app.buttons["閉じる"].tap()
+        XCTAssertTrue(app.buttons["今日"].waitForExistence(timeout: 10),
+                      "カレンダーに戻れませんでした")
+    }
+
     // MARK: - 共通処理
 
     /// シード付きで起動し、カレンダー表示で落ち着かせる（画面撮影側と同じ手順）

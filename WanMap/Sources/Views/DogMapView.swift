@@ -39,6 +39,7 @@ struct DogMapView: View {
     @Environment(FriendStore.self) private var friendStore
     @Environment(BreedStore.self) private var breedStore
     @Environment(MarkerSettings.self) private var markerSettings
+    @Environment(DogPhotoStore.self) private var dogPhotoStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var position: MapCameraPosition = .japanFallback
     @State private var selectedFacility: Facility?
@@ -162,10 +163,17 @@ struct DogMapView: View {
                 ?? plans.filter { $0.date >= today }.min(by: { $0.date < $1.date })
                 ?? plans.max(by: { $0.date < $1.date })
             guard let targetPlan, let coord = targetPlan.coordinate else { return nil }
+            // チップの見た目は代表の予定（サーバー由来があればそれ）で解決する。
+            // 写真が無い時は犬種アイコンへ、頭文字モードでは頭文字へ倒れる
+            let representative = plans.first { $0.ownerUid != nil } ?? targetPlan
+            let photo = markerSettings.chipStyle == .photo
+                ? chipPhoto(for: representative) : nil
             return MapPerson(personName: name,
                              displayName: targetPlan.dogName ?? name,
                              label: String((targetPlan.dogName ?? name).prefix(1)),
-                             iconAsset: markerIconAsset(personName: name),
+                             iconAsset: photo == nil && markerSettings.chipStyle != .initial
+                                ? breedIconAsset(personName: name) : nil,
+                             photo: photo,
                              hasPresence: presence != nil,
                              target: coord)
         }
@@ -477,11 +485,26 @@ struct DogMapView: View {
         }
     }
 
-    /// 予定アイコン：施設名を隠さない小さな丸（浮遊＋指から逃げる動き付きは FloatingPlanMarker 側）
+    /// 予定アイコン：施設名を隠さない小さな丸（浮遊＋指から逃げる動き付きは FloatingPlanMarker 側）。
+    /// チップの見た目は設定に従い、写真→犬種アイコン→頭文字の順に倒れる
     private func planMarker(_ plan: Plan) -> some View {
-        FloatingPlanMarker(plan: plan,
+        let photo: UIImage?
+        let iconAsset: String?
+        switch markerSettings.chipStyle {
+        case .initial:
+            photo = nil
+            iconAsset = nil
+        case .breedIcon:
+            photo = nil
+            iconAsset = breedIconAsset(for: plan)
+        case .photo:
+            photo = chipPhoto(for: plan)
+            iconAsset = photo == nil ? breedIconAsset(for: plan) : nil
+        }
+        return FloatingPlanMarker(plan: plan,
                            isOwn: plan.id == planStore.ownPresence?.id,
-                           iconAsset: markerIconAsset(for: plan),
+                           iconAsset: iconAsset,
+                           photo: photo,
                            fleeOffset: fleeOffsets[plan.id] ?? .zero,
                            arrival: arrivalPlanID == plan.id,
                            onClaimArrival: { arrivalPlanID = nil })
@@ -494,20 +517,46 @@ struct DogMapView: View {
             ?? FriendStore.mockDirectory.first { $0.displayName == name }
     }
 
-    /// チップの種類が「犬種アイコン」の時だけ、犬種アイコンのアセット名を返す。
+    /// 予定の所有者を引く（写真・犬種の解決の入口、2026-12-01）。
+    /// 自分の今ここは me、サーバー由来の予定は ownerUid で友達を引き
+    /// （表示名の変更・同名に強い）、それ以外は従来の名前引きに倒す
+    private func resolvedUser(for plan: Plan) -> AppUser? {
+        if plan.id == planStore.ownPresence?.id { return friendStore.me }
+        if let ownerUid = plan.ownerUid,
+           let user = friendStore.relations.map(\.user)
+            .first(where: { $0.internalId == ownerUid }) {
+            return user
+        }
+        return user(forPersonName: plan.personName)
+    }
+
+    /// 写真チップ用の写真を予定から解決する。自分の犬は端末の写真、
+    /// 友達は版数キャッシュから。写真が無ければ nil（犬種アイコンへ倒れる）
+    private func chipPhoto(for plan: Plan) -> UIImage? {
+        guard let user = resolvedUser(for: plan) else { return nil }
+        if user.internalId == friendStore.me.internalId {
+            return dogPhotoStore.myPhoto
+        }
+        guard let version = user.dogPhotoVersion else { return nil }
+        return dogPhotoStore.friendPhoto(uid: user.internalId, version: version)
+    }
+
+    /// 犬種アイコンのアセット名を予定から解決する（チップの種類に依らない本体）。
     /// 犬種未設定・アイコン未制作の犬は汎用ミックスになる（BreedStore 側の解決）。
-    /// 頭文字モードでは nil を返し、従来の頭文字チップ表示になる。
-    private func markerIconAsset(for plan: Plan) -> String? {
-        guard markerSettings.chipStyle == .breedIcon else { return nil }
+    /// 友達は ownerUid で引くため、サーバー同期された犬種・毛色が反映される
+    private func breedIconAsset(for plan: Plan) -> String {
         if plan.id == planStore.ownPresence?.id {
             return breedStore.markerIconAsset(breedId: friendStore.me.breedId,
                                               colorId: friendStore.me.dogColorId)
         }
-        return markerIconAsset(personName: plan.personName)
+        if let user = resolvedUser(for: plan) {
+            return breedStore.markerIconAsset(breedId: user.breedId, colorId: user.dogColorId)
+        }
+        return breedStore.markerIconAsset(breedId: nil, colorId: nil)
     }
 
-    private func markerIconAsset(personName: String) -> String? {
-        guard markerSettings.chipStyle == .breedIcon else { return nil }
+    /// 犬種アイコンのアセット名を表示名から解決する（チップの種類に依らない本体）
+    private func breedIconAsset(personName: String) -> String {
         let user = user(forPersonName: personName)
         return breedStore.markerIconAsset(breedId: user?.breedId, colorId: user?.dogColorId)
     }
@@ -1082,7 +1131,18 @@ struct DogMapView: View {
                         fly(to: person.target)
                     } label: {
                         ZStack {
-                            if let iconAsset = person.iconAsset {
+                            if let photo = person.photo {
+                                // 写真チップ：自分の犬の写真を丸く出す
+                                Image(uiImage: photo)
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: 28, height: 28)
+                                    .clipShape(Circle())
+                                    .overlay(Circle().stroke(
+                                        person.hasPresence ? WanStyle.coral : Color.white,
+                                        lineWidth: 1.5))
+                                    .shadow(radius: 1)
+                            } else if let iconAsset = person.iconAsset {
                                 // 犬種アイコンモード：犬の顔を丸く出す。
                                 // presence の人はコーラルのリングで区別する
                                 Image(iconAsset)
@@ -1336,6 +1396,7 @@ private struct MapPerson: Identifiable {
     let displayName: String            // 犬の名前（無ければ人の表示名）。レールの読み上げ名に使う
     let label: String                  // アイコンに出す頭文字（犬の名前優先）
     let iconAsset: String?             // 犬種アイコンモード時のアセット名（頭文字モードは nil）
+    let photo: UIImage?                // 写真チップ時の写真（無ければ nil でアイコンへ倒れる）
     let hasPresence: Bool              // 「今ここ」が出ている人か
     let target: CLLocationCoordinate2D // タップで飛ぶ先
     var id: String { personName }
@@ -1352,6 +1413,8 @@ private struct FloatingPlanMarker: View {
     let isOwn: Bool
     /// 犬種アイコンモード時のアセット名（頭文字モードは nil で従来表示）
     let iconAsset: String?
+    /// 写真チップ時の写真（あれば最優先で出す。無ければアイコン→頭文字）
+    let photo: UIImage?
     let fleeOffset: CGSize
     /// 今ここを置いた直後だけ true（出現アニメーションの合図）。
     /// 再生状態はこのビュー内の @State で持ち、親の再描画で打ち切られないようにする
@@ -1369,11 +1432,12 @@ private struct FloatingPlanMarker: View {
     @State private var ringScale: CGFloat = 0.7
     @State private var ringOpacity: Double = 0
 
-    init(plan: Plan, isOwn: Bool, iconAsset: String?, fleeOffset: CGSize,
+    init(plan: Plan, isOwn: Bool, iconAsset: String?, photo: UIImage? = nil, fleeOffset: CGSize,
          arrival: Bool = false, onClaimArrival: @escaping () -> Void = {}) {
         self.plan = plan
         self.isOwn = isOwn
         self.iconAsset = iconAsset
+        self.photo = photo
         self.fleeOffset = fleeOffset
         self.arrival = arrival
         self.onClaimArrival = onClaimArrival
@@ -1398,7 +1462,16 @@ private struct FloatingPlanMarker: View {
                     .accessibilityHidden(true)
             }
             ZStack {
-                if let iconAsset {
+                if let photo {
+                    // 写真チップ：自分の犬の写真を丸く出す。自分の分はコーラルのリング
+                    Image(uiImage: photo)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 26, height: 26)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(isOwn ? WanStyle.coral : Color.white,
+                                                 lineWidth: 1.5))
+                } else if let iconAsset {
                     // 犬種アイコンモード：顔アイコンを丸く出す。自分の分はコーラルのリング
                     Image(iconAsset)
                         .resizable()

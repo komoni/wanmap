@@ -1,4 +1,5 @@
 import AuthenticationServices
+import PhotosUI
 import SwiftUI
 
 /// 設定画面
@@ -21,6 +22,7 @@ struct SettingsView: View {
     @Environment(AuthService.self) private var authService
     @Environment(BreedStore.self) private var breedStore
     @Environment(MarkerSettings.self) private var markerSettings
+    @Environment(DogPhotoStore.self) private var dogPhotoStore
     @Environment(PlanStore.self) private var planStore
     @Environment(UserPlaceStore.self) private var userPlaceStore
     @Environment(LocationService.self) private var location
@@ -36,6 +38,14 @@ struct SettingsView: View {
     /// リセット結果の表示文。失敗を成功として見せないため、結果に応じて出し分ける
     @State private var resetMessage: String?
     @State private var resetHadFailure = false
+    /// 写真の選択（PhotosPicker の提示と選択結果、写真チップ 2026-12-01）
+    @State private var showPhotoPicker = false
+    @State private var photoPickerItem: PhotosPickerItem?
+    /// 切り抜き待ちの写真と切り抜きシートの提示
+    @State private var pendingCropImage: UIImage?
+    @State private var showPhotoCrop = false
+    /// 写真をやめる確認（破壊的操作のため .alert で出す。DEV_LESSONS 事例25）
+    @State private var showPhotoClearConfirm = false
 
     var body: some View {
         @Bindable var location = location
@@ -116,9 +126,17 @@ struct SettingsView: View {
                 // 地図の犬種アイコンの材料になり、未設定の犬はミックスで表示される。
                 Section {
                     HStack(spacing: 12) {
-                        BreedIconView(asset: breedStore.markerIconAsset(
-                            breedId: friendStore.me.breedId,
-                            colorId: friendStore.me.dogColorId), size: 52)
+                        if let photo = dogPhotoStore.myPhoto {
+                            Image(uiImage: photo)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 52, height: 52)
+                                .clipShape(Circle())
+                        } else {
+                            BreedIconView(asset: breedStore.markerIconAsset(
+                                breedId: friendStore.me.breedId,
+                                colorId: friendStore.me.dogColorId), size: 52)
+                        }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(friendStore.me.dogName ?? "名前は未設定")
                                 .font(.headline)
@@ -127,6 +145,30 @@ struct SettingsView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    HStack {
+                        Text("写真")
+                        Spacer()
+                        if let photo = dogPhotoStore.myPhoto {
+                            Image(uiImage: photo)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 40, height: 40)
+                                .clipShape(Circle())
+                        }
+                        Button(dogPhotoStore.myPhoto == nil ? "設定する" : "変更する") {
+                            showPhotoPicker = true
+                        }
+                        .accessibilityIdentifier("dogPhotoSetButton")
+                    }
+                    if dogPhotoStore.myPhoto != nil {
+                        Button("写真をやめる", role: .destructive) {
+                            showPhotoClearConfirm = true
+                        }
+                        .accessibilityIdentifier("dogPhotoClearButton")
+                    }
+                    Text("写真を設定すると、地図の表示を「写真」にした時、あなたの犬の写真がチップに表示されます。友達の地図でも、あなたの写真が表示されます。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     HStack {
                         Text("名前")
                         TextField("犬の名前", text: $dogNameText)
@@ -183,7 +225,7 @@ struct SettingsView: View {
                 } header: {
                     Text("地図の表示")
                 } footer: {
-                    Text("地図に出る予定・今ここのチップの見た目です。「犬種アイコン」では、犬種が未設定の犬はミックスのアイコンで表示されます。")
+                    Text("地図に出る予定・今ここのチップの見た目です。「犬種アイコン」では、犬種が未設定の犬はミックスのアイコンで表示されます。「写真」では、写真を設定した犬は写真で、写真が無い犬は犬種アイコンで表示されます。")
                 }
 
                 Section("デザイン") {
@@ -390,6 +432,43 @@ struct SettingsView: View {
             } message: {
                 Text("この機能は準備中です。")
             }
+            // 写真の選択→切り抜き→保存（写真チップ、2026-12-01）。
+            // シートは画面の根に付ける（DEV_LESSONS 事例20）
+            .photosPicker(isPresented: $showPhotoPicker,
+                          selection: $photoPickerItem, matching: .images)
+            .onChange(of: photoPickerItem) { _, newItem in
+                guard let newItem else { return }
+                Task { @MainActor in
+                    if let data = try? await newItem.loadTransferable(type: Data.self),
+                       let image = UIImage(data: data) {
+                        pendingCropImage = image
+                        showPhotoCrop = true
+                    }
+                    photoPickerItem = nil
+                }
+            }
+            .sheet(isPresented: $showPhotoCrop) {
+                if let image = pendingCropImage {
+                    DogPhotoCropView(image: image, onConfirm: { rect in
+                        if let data = DogPhotoProcessor.chipJPEG(from: image, squareRect: rect) {
+                            dogPhotoStore.setMyPhoto(jpegData: data)
+                        }
+                        showPhotoCrop = false
+                        pendingCropImage = nil
+                    }, onCancel: {
+                        showPhotoCrop = false
+                        pendingCropImage = nil
+                    })
+                }
+            }
+            .alert("写真をやめますか", isPresented: $showPhotoClearConfirm) {
+                Button("やめる", role: .destructive) {
+                    dogPhotoStore.clearMyPhoto()
+                }
+                Button("キャンセル", role: .cancel) {}
+            } message: {
+                Text("地図のチップは犬種アイコンの表示に戻ります。友達の画面でも写真は表示されなくなります。")
+            }
         }
     }
 
@@ -492,6 +571,9 @@ struct SettingsView: View {
         .environment(FeedbackSettings())
         .environment(FeedbackService(settings: FeedbackSettings()))
         .environment(AuthService())
+        .environment(DogPhotoStore(documentsURL: FileManager.default.temporaryDirectory,
+                                   cachesURL: FileManager.default.temporaryDirectory,
+                                   defaults: UserDefaults(suiteName: "preview-photo")!))
         .environment(PlanStore(samplePlans: []))
         .environment(UserPlaceStore(samplePlaces: []))
         .environment(LocationService())

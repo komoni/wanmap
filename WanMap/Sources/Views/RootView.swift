@@ -22,6 +22,9 @@ struct RootView: View {
     /// サーバー友達機能（単位2-4）。サインイン＋プロフィール確定で動き出す
     @State private var friendService = FriendService()
     @State private var syncService = SyncService()
+    /// 犬の写真（写真チップ、2026-12-01）。自分の写真の端末保存と
+    /// 友達の写真キャッシュを持つ
+    @State private var dogPhotoStore = DogPhotoStore()
     @State private var location: LocationService
 
     #if DEBUG
@@ -161,6 +164,7 @@ struct RootView: View {
         .environment(feedbackService)
         .environment(authService)
         .environment(friendService)
+        .environment(dogPhotoStore)
         .environment(location)
         .onChange(of: authService.uid) { _, _ in syncFriendService() }
         .onChange(of: authService.displayId) { _, _ in syncFriendService() }
@@ -208,7 +212,8 @@ struct RootView: View {
             friendService.start(uid: uid,
                                 displayId: displayId,
                                 displayName: authService.serverDisplayName ?? "",
-                                store: friendStore)
+                                store: friendStore,
+                                dogPhotoStore: dogPhotoStore)
             syncService.start(uid: uid, planStore: planStore, friendService: friendService)
         } else if authService.uid == nil {
             friendService.stop()

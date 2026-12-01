@@ -25,7 +25,11 @@ final class FriendService {
     @ObservationIgnored private var myDisplayId = ""
     @ObservationIgnored private var myDisplayName = ""
     @ObservationIgnored private weak var store: FriendStore?
+    @ObservationIgnored private weak var dogPhotoStore: DogPhotoStore?
     @ObservationIgnored private var listeners: [ListenerRegistration] = []
+    /// 友達ごとの users 文書リスナー（写真チップ、2026-12-01。設計の案A：
+    /// 写真・犬種・表示名の変更が即時に届くよう、取得でなく購読にする）
+    @ObservationIgnored private var profileListeners: [String: ListenerRegistration] = []
 
     // スナップショットの合成材料
     @ObservationIgnored private var incomingRelations: [FriendRelation] = []
@@ -38,7 +42,6 @@ final class FriendService {
     /// 友達の集合が変わった時の通知先（SyncService が差す）
     @ObservationIgnored var onFriendUidsChanged: ((Set<String>) -> Void)?
     @ObservationIgnored private var profileCache: [String: AppUser] = [:]
-    @ObservationIgnored private var fetchingProfiles: Set<String> = []
 
     // MARK: - ID の組み立て（ルール側の約束と一致させる。単体テスト対象）
 
@@ -57,19 +60,47 @@ final class FriendService {
         return s
     }
 
+    // MARK: - プロフィール文書の解析（単体テスト対象）
+
+    /// users 文書のデータから AppUser を組み立てる。
+    /// 犬種・毛色・写真の版数も拾う（写真チップ、2026-12-01）。
+    /// 写真本体（bytes）はここでは持たず、DogPhotoStore のキャッシュへ分離する
+    nonisolated static func profileUser(uid: String, data: [String: Any]) -> AppUser {
+        let displayId = data["displayId"] as? String ?? ""
+        let name = data["displayName"] as? String ?? ""
+        return AppUser(internalId: uid,
+                       appIssuedId: displayId,
+                       displayName: name.isEmpty ? displayId : name,
+                       dogName: nil,
+                       breedId: data["dogBreedId"] as? String,
+                       dogColorId: data["dogColorId"] as? String,
+                       dogPhotoVersion: data["dogPhotoVersion"] as? Int)
+    }
+
     // MARK: - 開始・停止
 
-    func start(uid: String, displayId: String, displayName: String, store: FriendStore) {
+    func start(uid: String, displayId: String, displayName: String,
+               store: FriendStore, dogPhotoStore: DogPhotoStore) {
         if isActive, myUid == uid { return }
         stopListeners()
         myUid = uid
         myDisplayId = displayId
         myDisplayName = displayName
         self.store = store
+        self.dogPhotoStore = dogPhotoStore
         isActive = true
         store.serverHideHandler = { [weak self] targetId, hide in
             Task { await self?.setHidden(targetUid: targetId, hidden: hide) }
         }
+        store.serverDogProfileHandler = { [weak self] breedId, colorId in
+            Task { await self?.updateOwnDogProfile(breedId: breedId, colorId: colorId) }
+        }
+        dogPhotoStore.uploadHandler = { [weak self] data, version in
+            Task { await self?.uploadOwnPhoto(data: data, version: version) }
+        }
+        // 自分の犬情報の初期整合：写真は版数が進んでいる方を取り込み、
+        // 犬種・毛色は端末の設定をサーバーへ送る
+        Task { await self.syncOwnProfileOnStart(store: store, dogPhotoStore: dogPhotoStore) }
 
         let db = Firestore.firestore()
 
@@ -118,14 +149,22 @@ final class FriendService {
         friendRelations = []
         hiddenTargets = []
         friendUids = []
+        profileCache = [:]
         store?.serverHideHandler = nil
+        store?.serverDogProfileHandler = nil
         store?.exitServerMode()
         store = nil
+        dogPhotoStore?.uploadHandler = nil
+        // サインアウト時は友達の写真キャッシュを端末から消す（設計 §2.4）
+        dogPhotoStore?.clearAllFriendPhotos()
+        dogPhotoStore = nil
     }
 
     private func stopListeners() {
         listeners.forEach { $0.remove() }
         listeners = []
+        profileListeners.values.forEach { $0.remove() }
+        profileListeners = [:]
     }
 
     // MARK: - スナップショットの処理
@@ -190,30 +229,54 @@ final class FriendService {
         }
         let newUids = Set(others)
         let changed = newUids != friendUids
+        // 友達でなくなった相手は、購読・プロフィール・写真キャッシュを片付ける
+        for removed in friendUids.subtracting(newUids) {
+            profileListeners[removed]?.remove()
+            profileListeners[removed] = nil
+            profileCache[removed] = nil
+            dogPhotoStore?.removeFriendPhotos(uid: removed)
+        }
         friendUids = newUids
         if changed { onFriendUidsChanged?(newUids) }
-        for other in others where profileCache[other] == nil {
-            fetchProfile(uid: other)
+        for other in others where profileListeners[other] == nil {
+            subscribeProfile(uid: other)
         }
         rebuildFriends()
         publish()
     }
 
-    private func fetchProfile(uid: String) {
-        guard !fetchingProfiles.contains(uid) else { return }
-        fetchingProfiles.insert(uid)
-        Task { @MainActor in
-            defer { fetchingProfiles.remove(uid) }
-            let doc = try? await Firestore.firestore().collection("users").document(uid).getDocument()
-            guard let data = doc?.data() else { return }
-            let displayId = data["displayId"] as? String ?? ""
-            let name = data["displayName"] as? String ?? ""
-            profileCache[uid] = AppUser(internalId: uid,
-                                        appIssuedId: displayId,
-                                        displayName: name.isEmpty ? displayId : name,
-                                        dogName: nil)
-            rebuildFriends()
-            publish()
+    /// 友達の users 文書を購読する（写真チップの案A、2026-12-01）。
+    /// プロフィール・犬種・毛色・写真の変更が即時に届く。
+    /// 読み取りはルールの友達ゲート（canView）の内側だけが通るため、
+    /// 見せない・ブロック・削除予定になるとスナップショットはエラーになり、
+    /// その友達の表示材料は空として扱う（予定の購読と同じ流儀）
+    private func subscribeProfile(uid: String) {
+        let registration = Firestore.firestore().collection("users").document(uid)
+            .addSnapshotListener { [weak self] snapshot, error in
+                Task { @MainActor in
+                    guard let self else { return }
+                    if error != nil || snapshot?.exists != true {
+                        self.profileCache[uid] = nil
+                        self.dogPhotoStore?.removeFriendPhotos(uid: uid)
+                    } else if let data = snapshot?.data() {
+                        self.profileCache[uid] = Self.profileUser(uid: uid, data: data)
+                        self.applyPhotoState(uid: uid, data: data)
+                    }
+                    self.rebuildFriends()
+                    self.publish()
+                }
+            }
+        profileListeners[uid] = registration
+    }
+
+    /// 写真の状態をキャッシュへ反映する。版数があるのに写真が無い＝取りやめ済み
+    private func applyPhotoState(uid: String, data: [String: Any]) {
+        guard let dogPhotoStore else { return }
+        if let photo = data["dogPhoto"] as? Data {
+            dogPhotoStore.storeFriendPhoto(photo, uid: uid,
+                                           version: data["dogPhotoVersion"] as? Int ?? 0)
+        } else if data["dogPhotoVersion"] != nil {
+            dogPhotoStore.removeFriendPhotos(uid: uid)
         }
     }
 
@@ -369,5 +432,65 @@ final class FriendService {
         } catch {
             errorMessage = "見せない設定を保存できませんでした"
         }
+    }
+
+    // MARK: - 自分の犬情報の同期（写真チップ、2026-12-01）
+
+    /// 開始時の初期整合。写真は版数が進んでいる方を正とする：
+    /// サーバーが新しければ端末へ取り込み、端末が新しければサーバーへ送る
+    /// （未サインイン中に設定した写真は、ここで初めて送られる）。
+    /// 犬種・毛色は端末の設定が正なので、開始時に一度送る
+    private func syncOwnProfileOnStart(store: FriendStore, dogPhotoStore: DogPhotoStore) async {
+        guard let myUid else { return }
+        let ref = Firestore.firestore().collection("users").document(myUid)
+        let snapshot = try? await ref.getDocument()
+        let data = snapshot?.data()
+        let serverVersion = data?["dogPhotoVersion"] as? Int ?? 0
+        if serverVersion > dogPhotoStore.myPhotoVersion {
+            if let photo = data?["dogPhoto"] as? Data {
+                dogPhotoStore.adoptServerPhoto(data: photo, version: serverVersion)
+            } else {
+                // サーバーでは取りやめ済み（版数だけ進んでいる）
+                dogPhotoStore.adoptServerVersion(serverVersion)
+            }
+        } else if dogPhotoStore.myPhotoVersion > serverVersion || dogPhotoStore.myPhoto != nil {
+            await uploadOwnPhoto(data: dogPhotoStore.myPhotoData,
+                                 version: dogPhotoStore.myPhotoVersion)
+        }
+        await updateOwnDogProfile(breedId: store.me.breedId, colorId: store.me.dogColorId)
+    }
+
+    /// 自分の写真を users 文書へ書く（取りやめは写真フィールドの削除で伝える）
+    private func uploadOwnPhoto(data: Data?, version: Int) async {
+        guard let myUid else { return }
+        var fields: [String: Any] = [
+            "dogPhotoVersion": version,
+            "dogPhotoUpdatedAt": FieldValue.serverTimestamp(),
+        ]
+        if let data {
+            fields["dogPhoto"] = data
+        } else {
+            fields["dogPhoto"] = FieldValue.delete()
+        }
+        try? await Firestore.firestore().collection("users").document(myUid)
+            .setData(fields, merge: true)
+    }
+
+    /// 自分の犬の犬種・毛色を users 文書へ書く（未設定はフィールドの削除）
+    private func updateOwnDogProfile(breedId: String?, colorId: String?) async {
+        guard let myUid else { return }
+        var fields: [String: Any] = [:]
+        if let breedId {
+            fields["dogBreedId"] = breedId
+        } else {
+            fields["dogBreedId"] = FieldValue.delete()
+        }
+        if let colorId {
+            fields["dogColorId"] = colorId
+        } else {
+            fields["dogColorId"] = FieldValue.delete()
+        }
+        try? await Firestore.firestore().collection("users").document(myUid)
+            .setData(fields, merge: true)
     }
 }
