@@ -46,6 +46,11 @@ struct SettingsView: View {
     @State private var showPhotoCrop = false
     /// 写真をやめる確認（破壊的操作のため .alert で出す。DEV_LESSONS 事例25）
     @State private var showPhotoClearConfirm = false
+#if DEBUG
+    /// テスト用サインイン（デバッグ専用）の入力欄
+    @State private var testEmail = ""
+    @State private var testPassword = ""
+#endif
 
     var body: some View {
         @Bindable var location = location
@@ -376,6 +381,35 @@ struct SettingsView: View {
                             .foregroundStyle(resetHadFailure ? Color.red : Color.secondary)
                     }
                 }
+
+#if DEBUG
+                // テスト用サインイン（デバッグ専用）。シミュレーターでの
+                // 2アカウント検証に使う。List の末尾に置き、既存項目の
+                // 位置を動かさない（DEV_LESSONS 事例23）。Release には含まれない。
+                if !authService.isSignedIn {
+                    Section("テスト用サインイン（デバッグ専用）") {
+                        TextField("メールアドレス", text: $testEmail)
+                            .textContentType(.emailAddress)
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        SecureField("パスワード", text: $testPassword)
+                            .textContentType(.password)
+                        Button("テストアカウント作成") {
+                            Task {
+                                await authService.testCreateAccount(
+                                    email: testEmail, password: testPassword)
+                            }
+                        }
+                        Button("サインイン") {
+                            Task {
+                                await authService.testSignIn(
+                                    email: testEmail, password: testPassword)
+                            }
+                        }
+                    }
+                }
+#endif
             }
             .navigationTitle("設定")
             .onAppear { dogNameText = friendStore.me.dogName ?? "" }

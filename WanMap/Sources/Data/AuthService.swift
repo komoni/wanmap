@@ -98,6 +98,41 @@ final class AuthService {
         }
     }
 
+#if DEBUG
+    // MARK: - テスト用サインイン（デバッグ専用）
+
+    /// シミュレーターでの2アカウント検証専用。Sign in with Apple は
+    /// シミュレーターで新規 Apple ID の本人確認が通らないため、
+    /// デバッグビルドだけメール/パスワードの経路を用意する。
+    /// Release（TestFlight の archive）ビルドには一切含まれない。
+    func testSignIn(email: String, password: String) async {
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            let authResult = try await Auth.auth().signIn(withEmail: email, password: password)
+            errorMessage = nil
+            await handleSignedIn(uid: authResult.user.uid, appleDisplayName: nil)
+        } catch {
+            errorMessage = "テスト用サインインに失敗しました：\(error.localizedDescription)"
+        }
+    }
+
+    /// テスト用アカウントの新規作成。成功時はそのままサインイン状態になり、
+    /// プロフィール作成（users/{uid}＋表示ID採番）は Apple 経路と共通の
+    /// handleSignedIn へ寄せる（表示名は空文字で作る）。
+    func testCreateAccount(email: String, password: String) async {
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            let authResult = try await Auth.auth().createUser(withEmail: email, password: password)
+            errorMessage = nil
+            await handleSignedIn(uid: authResult.user.uid, appleDisplayName: nil)
+        } catch {
+            errorMessage = "テストアカウントを作成できませんでした：\(error.localizedDescription)"
+        }
+    }
+#endif
+
     func signOut() {
         do {
             try Auth.auth().signOut()
