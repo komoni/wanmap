@@ -1461,41 +1461,55 @@ private struct FloatingPlanMarker: View {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
-            ZStack {
-                if let photo {
-                    // 写真チップ：自分の犬の写真を丸く出す。自分の分はコーラルのリング
-                    Image(uiImage: photo)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 26, height: 26)
-                        .clipShape(Circle())
-                        .overlay(Circle().stroke(isOwn ? WanStyle.coral : Color.white,
-                                                 lineWidth: 1.5))
-                } else if let iconAsset {
-                    // 犬種アイコンモード：顔アイコンを丸く出す。自分の分はコーラルのリング
-                    Image(iconAsset)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 26, height: 26)
-                        .clipShape(Circle())
-                        .overlay(Circle().stroke(isOwn ? WanStyle.coral : Color.white,
-                                                 lineWidth: 1.5))
-                } else {
-                    Circle()
-                        .fill(isOwn ? WanStyle.coral : WanStyle.cocoa)
-                        .frame(width: 26, height: 26)
-                        .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
-                    if plan.isPresence {
-                        Image(systemName: "person.fill")
-                            .font(.caption)
-                            .foregroundStyle(.white)
+            VStack(spacing: 1) {
+                ZStack {
+                    if let photo {
+                        // 写真チップ：自分の犬の写真を丸く出す。自分の分はコーラルのリング
+                        Image(uiImage: photo)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 26, height: 26)
+                            .clipShape(Circle())
+                            .overlay(Circle().stroke(isOwn ? WanStyle.coral : Color.white,
+                                                     lineWidth: 1.5))
+                    } else if let iconAsset {
+                        // 犬種アイコンモード：顔アイコンを丸く出す。自分の分はコーラルのリング
+                        Image(iconAsset)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 26, height: 26)
+                            .clipShape(Circle())
+                            .overlay(Circle().stroke(isOwn ? WanStyle.coral : Color.white,
+                                                     lineWidth: 1.5))
                     } else {
-                        Text(String((plan.dogName ?? plan.personName).prefix(1)))
-                            .font(.caption)
-                            .bold()
-                            .foregroundStyle(.white)
+                        Circle()
+                            .fill(isOwn ? WanStyle.coral : WanStyle.cocoa)
+                            .frame(width: 26, height: 26)
+                            .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
+                        if plan.isPresence {
+                            Image(systemName: "person.fill")
+                                .font(.caption)
+                                .foregroundStyle(.white)
+                        } else {
+                            Text(String((plan.dogName ?? plan.personName).prefix(1)))
+                                .font(.caption)
+                                .bold()
+                                .foregroundStyle(.white)
+                        }
                     }
                 }
+                // 名前ラベル：誰の予定／今ここかが地図で分かるようにする
+                // （修正バッチ5、2026-12-02。施設名カプセルと同じ見た目。
+                //   当たり判定は従来どおりアイコン本体だけ＝ラベルはタップを通す）
+                Text(plan.dogName ?? plan.personName)
+                    .font(.caption2)
+                    .foregroundStyle(WanStyle.cocoa)
+                    .lineLimit(1)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1)
+                    .background(WanStyle.card.opacity(0.85))
+                    .clipShape(Capsule())
+                    .allowsHitTesting(false)
             }
             .offset(y: dropOffset)
             .opacity(faceOpacity)
@@ -1570,6 +1584,19 @@ struct FacilitySheet: View {
             .contains { !($0 ?? "").isEmpty }
     }
 
+    /// この施設に「今ここ」を出している友達（修正バッチ5、2026-12-02）。
+    /// 判定は座標の近さ（150m以内）。presence の場所名は空のことが多いため
+    /// 名前一致には頼らない。期限切れの presence は activePlans 側で除かれている。
+    private var friendsHere: [Plan] {
+        guard let fc = facility.coordinate else { return [] }
+        let origin = CLLocation(latitude: fc.latitude, longitude: fc.longitude)
+        return planStore.activePlans.filter { plan in
+            guard plan.isPresence, plan.ownerUid != nil, let c = plan.coordinate else { return false }
+            return CLLocation(latitude: c.latitude, longitude: c.longitude)
+                .distance(from: origin) <= 150
+        }
+    }
+
     /// Googleマップ：座標があれば座標、無ければ住所で開く
     private var googleMapsURL: URL? {
         if let lat = facility.lat, let lng = facility.lng {
@@ -1594,6 +1621,15 @@ struct FacilitySheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 Text(facility.displayName).font(.title3).bold()
+                if !friendsHere.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("今ここにいる友達").font(.subheadline).bold()
+                        ForEach(friendsHere) { plan in
+                            Text("🐶 \(plan.dogName ?? plan.personName)")
+                        }
+                    }
+                    Divider()
+                }
                 if let hours = facility.hours { row("営業時間", hours) }
                 if let closed = facility.closed { row("定休日", closed) }
                 if let fee = facility.fee { row("料金の目安", fee) }
