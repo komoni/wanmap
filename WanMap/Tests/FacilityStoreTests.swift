@@ -68,7 +68,7 @@ final class FacilityStoreTests: XCTestCase {
     /// ここが落ちる場合は「検索」ではなく「同梱データの読み込み」自体の問題（実機でも施設が0件になる重大不具合）。
     func testBundledJSON_同梱データが読み込めてBamBoosが検索できる() {
         let store = FacilityStore()
-        XCTAssertEqual(store.facilities.count, 620,
+        XCTAssertEqual(store.facilities.count, 798,
                        "同梱JSONが読み込めていません（読み込み件数: \(store.facilities.count)）")
         XCTAssertTrue(store.search("b").contains { $0.name == "BamBoo's" })
     }
