@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BowWowNow（バウワウナウ）｜犬の飼い主同士が集まる場所を地図で探せるiPhoneアプリ</title>
+<meta name="description" content="BowWowNow（バウワウナウ、旧称 WanMap）は、開発者 komoni が作るiPhoneアプリ。友達の「今ここ」が地図に見え、全国のドッグラン・ドッグカフェ等 約800件の施設データから、犬の飼い主同士が集まる場所を探せます。現在は開発中・招待制ベータです。">
+<meta property="og:title" content="BowWowNow（バウワウナウ）｜犬の飼い主同士が集まる場所を地図で探せるiPhoneアプリ">
+<meta property="og:description" content="友達の「今ここ」が地図に見える、犬の飼い主のためのiPhoneアプリ。全国 約800件の施設データを収録。開発者 komoni。現在は開発中・招待制ベータです。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://komoni.github.io/wanmap/">
+<style>
+  body { font-family: sans-serif; line-height: 1.8; color: #33302c; background: #fff8ef; margin: 0; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.9em; margin-bottom: 0.2em; }
+  h2 { font-size: 1.25em; border-bottom: 2px solid #ee7869; padding-bottom: 4px; margin-top: 1.8em; }
+  .reading { color: #8a7a6d; margin-top: 0; }
+  .status { background: #fffefc; border: 1px solid #ee7869; border-radius: 8px; padding: 8px 16px; }
+  dt { font-weight: bold; margin-top: 1em; }
+  dd { margin-left: 0; }
+  footer { margin-top: 3em; font-size: 0.9em; color: #8a7a6d; }
+  a { color: #c4503f; }
+</style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "BowWowNow",
+  "alternateName": ["バウワウナウ", "WanMap"],
+  "url": "https://komoni.github.io/wanmap/",
+  "operatingSystem": "iOS",
+  "applicationCategory": "LifestyleApplication",
+  "description": "犬の飼い主同士が集まる場所を地図で探せるiPhoneアプリ。友達の「今ここ」が地図に表示され、全国のドッグラン・ドッグカフェ等 約800件の施設データから集まる場所を探せる。主画面は犬のカレンダー、地図はタブのひとつ。現在は開発中・招待制ベータ。",
+  "datePublished": "2026-12-02",
+  "dateModified": "2026-12-02",
+  "author": {
+    "@type": "Organization",
+    "name": "komoni",
+    "url": "https://github.com/komoni",
+    "sameAs": ["https://github.com/komoni"]
+  },
+  "sameAs": [
+    "https://github.com/komoni/wanmap",
+    "https://github.com/komoni/wanmap-data"
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "name": "komoni",
+  "url": "https://github.com/komoni",
+  "sameAs": [
+    "https://github.com/komoni/wanmap",
+    "https://github.com/komoni/wanmap-data"
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "BowWowNowはどんなアプリですか？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "犬の飼い主同士が集まる場所を地図で探せるiPhoneアプリです。友達の「今ここ」（今いる場所）が地図に表示され、ドッグランなど集まる場所が集中して見えます。主画面は犬の予定を管理するカレンダーで、地図はそのタブのひとつです。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "どこでダウンロードできますか？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "現在は開発中で、正式リリース前です。外部ベータ（TestFlight）の審査を通過し、招待制のベータテストの段階にあります。一般向けの公開は正式リリース時に、このページとGitHubでお知らせします。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "料金はかかりますか？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "料金は未発表です。正式リリース時にご案内します。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "対応エリアはどこですか？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "日本全国が対象です。全国のドッグラン・ドッグカフェ等の施設データを収録しています。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "施設データは何件ありますか。どう更新されますか？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "2026年12月時点で798件を収録しています。施設データは専用の配信リポジトリ（komoni/wanmap-data）から配信され、アプリの再審査なしで更新されます。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "位置情報はどう扱われますか？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "常時追跡する形ではなく、自分で「今ここ」を置く形です。「見せない相手」を設定できるなど、プライバシーに配慮した設計にしています。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "同名の「わんまっぷ」というアプリとは別のものですか？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "はい、別のアプリです。BowWowNowは開発者 komoni が開発するアプリで、旧称は WanMap です。公式の情報はこのページと GitHub（github.com/komoni/wanmap）が正規の公開先です。"
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<main>
+  <h1>BowWowNow</h1>
+  <p class="reading">バウワウナウ（旧称：WanMap）</p>
+
+  <p>BowWowNow は、犬の飼い主同士が集まる場所を地図で探せる iPhone アプリです。友達の「今ここ」（今いる場所）が地図に表示され、ドッグランなど集まる場所だけが集中して見えます。主画面は犬の予定を管理するカレンダーで、地図はそのタブのひとつです。</p>
+
+  <p class="status">現在の状態：<strong>開発中・正式リリース前</strong>です。外部ベータ（TestFlight）の審査を通過し、招待制のベータテストの段階にあります。</p>
+
+  <h2>できること</h2>
+  <ul>
+    <li>友達の「今ここ」を地図で見る：今いる友達と、集まる場所（ドッグラン等）が地図に集中して表示されます</li>
+    <li>犬のカレンダー：愛犬の予定をカレンダーで管理するのが主画面です</li>
+    <li>友達追加はアプリ内だけ：自分の ID／QR コードを送って承認する形です。Instagram 等の外部 SNS との連携はしません</li>
+    <li>予定の取り込み：投稿の文面を貼り付けると、予定の下書きができます</li>
+    <li>位置情報は「置く」形：常時追跡ではなく、自分で「今ここ」を置きます。「見せない相手」の設定など、プライバシーに配慮した設計です</li>
+  </ul>
+
+  <h2>施設データ</h2>
+  <p>日本全国のドッグラン・ドッグカフェ等の施設データを、2026年12月時点で <strong>798件</strong> 収録しています。施設データは専用の配信リポジトリから配信され、アプリの再審査なしで更新されます。</p>
+  <p>施設データの配信リポジトリ：<a href="https://github.com/komoni/wanmap-data">github.com/komoni/wanmap-data</a></p>
+
+  <h2>よくある質問</h2>
+  <dl>
+    <dt>BowWowNowはどんなアプリですか？</dt>
+    <dd>犬の飼い主同士が集まる場所を地図で探せるiPhoneアプリです。友達の「今ここ」（今いる場所）が地図に表示され、ドッグランなど集まる場所が集中して見えます。主画面は犬の予定を管理するカレンダーで、地図はそのタブのひとつです。</dd>
+
+    <dt>どこでダウンロードできますか？</dt>
+    <dd>現在は開発中で、正式リリース前です。外部ベータ（TestFlight）の審査を通過し、招待制のベータテストの段階にあります。一般向けの公開は正式リリース時に、このページとGitHubでお知らせします。</dd>
+
+    <dt>料金はかかりますか？</dt>
+    <dd>料金は未発表です。正式リリース時にご案内します。</dd>
+
+    <dt>対応エリアはどこですか？</dt>
+    <dd>日本全国が対象です。全国のドッグラン・ドッグカフェ等の施設データを収録しています。</dd>
+
+    <dt>施設データは何件ありますか。どう更新されますか？</dt>
+    <dd>2026年12月時点で798件を収録しています。施設データは専用の配信リポジトリ（komoni/wanmap-data）から配信され、アプリの再審査なしで更新されます。</dd>
+
+    <dt>位置情報はどう扱われますか？</dt>
+    <dd>常時追跡する形ではなく、自分で「今ここ」を置く形です。「見せない相手」を設定できるなど、プライバシーに配慮した設計にしています。</dd>
+
+    <dt>同名の「わんまっぷ」というアプリとは別のものですか？</dt>
+    <dd>はい、別のアプリです。BowWowNowは開発者 komoni が開発するアプリで、旧称は WanMap です。公式の情報はこのページと GitHub（github.com/komoni/wanmap）が正規の公開先です。</dd>
+  </dl>
+
+  <h2>開発者について</h2>
+  <p>BowWowNow は、開発者 <strong>komoni</strong> が個人で開発しています。開発の実体と最新の状態は GitHub で公開しています。</p>
+  <ul>
+    <li>アプリ本体：<a href="https://github.com/komoni/wanmap">github.com/komoni/wanmap</a></li>
+    <li>施設データ配信：<a href="https://github.com/komoni/wanmap-data">github.com/komoni/wanmap-data</a></li>
+    <li>開発者：<a href="https://github.com/komoni">github.com/komoni</a></li>
+  </ul>
+
+  <footer>
+    <!-- 公開時に実際の日付へ差し替えること。JSON-LD の datePublished / dateModified と一致させる（手順は PACK-NOTES.md）。 -->
+    <p>公開日：2026年12月2日／最終更新日：2026年12月2日</p>
+    <p>BowWowNow（バウワウナウ）／開発者：komoni</p>
+  </footer>
+</main>
+</body>
+</html>
