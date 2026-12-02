@@ -30,6 +30,12 @@ final class FriendService {
     /// 友達ごとの users 文書リスナー（写真チップ、2026-12-01。設計の案A：
     /// 写真・犬種・表示名の変更が即時に届くよう、取得でなく購読にする）
     @ObservationIgnored private var profileListeners: [String: ListenerRegistration] = [:]
+    /// 友達関係の購読は専用枠で持つ（エラー時に張り直すため。SyncService と
+    /// 同じ理由：リスナーは一度エラーになると終了し、残したままでは
+    /// 友達集合が二度と更新されず、予定・現在地の購読も始まらない）
+    @ObservationIgnored private var friendshipsListener: ListenerRegistration?
+    @ObservationIgnored private var friendshipsRetryTask: Task<Void, Never>?
+    @ObservationIgnored private var friendshipsRetryCount = 0
 
     // スナップショットの合成材料
     @ObservationIgnored private var incomingRelations: [FriendRelation] = []
@@ -121,12 +127,7 @@ final class FriendService {
                 })
 
         // 友達関係（members に自分を含む）
-        listeners.append(
-            db.collection("friendships").whereField("members", arrayContains: uid)
-                .addSnapshotListener { [weak self] snapshot, _ in
-                    guard let self, let snapshot else { return }
-                    Task { @MainActor in self.handleFriendships(snapshot.documents) }
-                })
+        subscribeFriendships(uid: uid)
 
         // 見せない相手（自分の targets）
         listeners.append(
@@ -165,6 +166,47 @@ final class FriendService {
         listeners = []
         profileListeners.values.forEach { $0.remove() }
         profileListeners = [:]
+        friendshipsListener?.remove()
+        friendshipsListener = nil
+        friendshipsRetryTask?.cancel()
+        friendshipsRetryTask = nil
+        friendshipsRetryCount = 0
+    }
+
+    /// 友達関係の購読。エラーで終了したら間隔を空けて張り直す
+    /// （SyncService.scheduleResubscribe と同じ背景・同じ上限）
+    private func subscribeFriendships(uid: String) {
+        friendshipsListener?.remove()
+        friendshipsListener = Firestore.firestore()
+            .collection("friendships").whereField("members", arrayContains: uid)
+            .addSnapshotListener { [weak self] snapshot, error in
+                guard let self else { return }
+                if error != nil || snapshot == nil {
+                    Task { @MainActor in self.scheduleFriendshipsRetry(uid: uid) }
+                    return
+                }
+                guard let snapshot else { return }
+                Task { @MainActor in
+                    self.friendshipsRetryCount = 0
+                    self.handleFriendships(snapshot.documents)
+                }
+            }
+    }
+
+    private func scheduleFriendshipsRetry(uid: String) {
+        friendshipsListener?.remove()
+        friendshipsListener = nil
+        friendshipsRetryCount += 1
+        friendshipsRetryTask?.cancel()
+        friendshipsRetryTask = nil
+        guard friendshipsRetryCount <= 8 else { return }
+        let delay = min(60.0, pow(2.0, Double(friendshipsRetryCount)))
+        friendshipsRetryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard let self, self.isActive, self.myUid == uid, !Task.isCancelled else { return }
+            self.friendshipsRetryTask = nil
+            self.subscribeFriendships(uid: uid)
+        }
     }
 
     // MARK: - スナップショットの処理

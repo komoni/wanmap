@@ -1215,7 +1215,7 @@ final class WanMapFlowTests: XCTestCase {
     func test15_feedbackFormShowsSignInNotice() throws {
         launchAndSettleOnCalendar()
         openSettings()
-        tapSettingsButton("ご意見・ご要望を送る")
+        tapSettingsButton("意見・要望を送る")
         XCTAssertTrue(app.navigationBars["ご意見・ご要望"].waitForExistence(timeout: 15),
                       "要望フォームが開きませんでした")
         let notice = app.staticTexts["feedbackSignInNotice"]

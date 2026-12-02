@@ -24,10 +24,21 @@ final class SyncService {
     @ObservationIgnored private var friendPresenceByUid: [String: Plan] = [:]
     @ObservationIgnored private var presenceIds: [String: UUID] = [:]
     @ObservationIgnored private var tracking = false
+    /// 購読エラー時の張り直し（友達ごとに遅延タスクと連続失敗回数を持つ）
+    @ObservationIgnored private var retryTasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var retryCounts: [String: Int] = [:]
 
     private var db: Firestore { Firestore.firestore() }
 
     func start(uid: String, planStore: PlanStore, friendService: FriendService) {
+        // 同じ uid で起動済みなら張り直さない（FriendService.start と同じ流儀。
+        // 呼ばれるたびの全解除→再購読は、レースと無駄な初期スナップショットを生む）
+        if isActive, myUid == uid {
+            friendService.onFriendUidsChanged = { [weak self] uids in
+                self?.reconcileFriendListeners(uids)
+            }
+            return
+        }
         stop()
         myUid = uid
         self.planStore = planStore
@@ -46,6 +57,9 @@ final class SyncService {
         myUid = nil
         for regs in friendListeners.values { regs.forEach { $0.remove() } }
         friendListeners = [:]
+        for task in retryTasks.values { task.cancel() }
+        retryTasks = [:]
+        retryCounts = [:]
         friendPlansByUid = [:]
         friendPresenceByUid = [:]
         presenceIds = [:]
@@ -145,10 +159,51 @@ final class SyncService {
             friendPresenceByUid[uid] = nil
             presenceIds[uid] = nil
         }
+        for uid in Set(retryTasks.keys).union(retryCounts.keys) where !uids.contains(uid) {
+            retryTasks[uid]?.cancel()
+            retryTasks[uid] = nil
+            retryCounts[uid] = nil
+        }
         for uid in uids where friendListeners[uid] == nil {
+            // 張り直し待ちの友達はタイマー側に任せる（ここで即購読すると
+            // エラー直後の再試行が間隔なしに走ってしまう）
+            if retryTasks[uid] != nil { continue }
             subscribeFriend(uid)
         }
         publishFriendPlans()
+    }
+
+    /// 購読がエラーで死んだ友達を、間隔を空けて張り直す。
+    ///
+    /// 背景（2026-12-02 実測で確定）：Firestore のスナップショットリスナーは
+    /// 一度エラーを返すと終了するのに、登録オブジェクトが friendListeners に
+    /// 残り続けると reconcile が「購読済み」と誤認して二度と張り直さない。
+    /// エラーは特に「友達になった直後」に起きやすい（できてすぐの
+    /// friendships / users 文書に対するルール評価が一時的に権限エラーに
+    /// なる実測あり。同じ読み取りは数分後の再起動では成功した）。
+    /// そのため、エラー時は登録を外して遅延つきで再購読する。
+    /// 連続失敗が上限に達したら止め、次の reconcile（友達集合の変化）で再開する。
+    private func scheduleResubscribe(uid: String) {
+        friendListeners[uid]?.forEach { $0.remove() }
+        friendListeners[uid] = nil
+        let attempt = (retryCounts[uid] ?? 0) + 1
+        retryCounts[uid] = attempt
+        retryTasks[uid]?.cancel()
+        retryTasks[uid] = nil
+        guard attempt <= 8 else { return }
+        let delay = min(60.0, pow(2.0, Double(attempt)))  // 2,4,8,16,32,60,60,60 秒
+        retryTasks[uid] = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard let self, self.isActive, !Task.isCancelled else { return }
+            self.retryTasks[uid] = nil
+            guard self.friendListeners[uid] == nil else { return }
+            self.subscribeFriend(uid)
+        }
+    }
+
+    /// 購読が正常に届いたら連続失敗をリセットする
+    private func noteSubscribeSuccess(uid: String) {
+        if retryCounts[uid] != nil { retryCounts[uid] = nil }
     }
 
     private func subscribeFriend(_ uid: String) {
@@ -158,13 +213,17 @@ final class SyncService {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 if error != nil {
-                    // 閲覧ゲートで弾かれた等。その友達の予定は空として扱う
+                    // 閲覧ゲートで弾かれた等。その友達の予定は空として扱い、
+                    // 死んだ購読は張り直す（scheduleResubscribe の背景コメント参照）
                     self.friendPlansByUid[uid] = []
-                } else {
-                    self.friendPlansByUid[uid] = (snapshot?.documents ?? [])
-                        .compactMap { Self.plan(from: $0, ownerUid: uid) }
-                        .filter { !$0.isPresence }
+                    self.publishFriendPlans()
+                    self.scheduleResubscribe(uid: uid)
+                    return
                 }
+                self.noteSubscribeSuccess(uid: uid)
+                self.friendPlansByUid[uid] = (snapshot?.documents ?? [])
+                    .compactMap { Self.plan(from: $0, ownerUid: uid) }
+                    .filter { !$0.isPresence }
                 self.publishFriendPlans()
             }
         })
@@ -172,8 +231,16 @@ final class SyncService {
             .addSnapshotListener { [weak self] snapshot, error in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
+                    if error != nil {
+                        // 死んだ購読は張り直す（plans 側と同じ。scheduleResubscribe 参照）
+                        self.friendPresenceByUid[uid] = nil
+                        self.publishFriendPlans()
+                        self.scheduleResubscribe(uid: uid)
+                        return
+                    }
+                    self.noteSubscribeSuccess(uid: uid)
                     self.friendPresenceByUid[uid] = nil
-                    if error == nil, let snapshot, snapshot.exists, let data = snapshot.data(),
+                    if let snapshot, snapshot.exists, let data = snapshot.data(),
                        let placedAt = (data["placedAt"] as? Timestamp)?.dateValue(),
                        placedAt.addingTimeInterval(2 * 3600) > Date() {
                         let id = self.presenceIds[uid] ?? UUID()

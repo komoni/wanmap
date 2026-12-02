@@ -364,7 +364,7 @@ struct SettingsView: View {
                     NavigationLink {
                         FeedbackFormView()
                     } label: {
-                        Text("ご意見・ご要望を送る")
+                        Text("意見・要望を送る")
                     }
                     .accessibilityIdentifier("feedbackFormLink")
                 } footer: {
