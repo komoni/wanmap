@@ -140,17 +140,14 @@ targets:
         # （2026-11-14 ビルド2試行で実発生。アーカイブ実物の plist で確認）。
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
-        # バックグラウンド位置更新の宣言（フェーズI）。
-        # 有意な位置変化でアプリが起こされ、「今ここ」を置き換えるために使う。
-        # 実際に効くのは「常に許可（Always）」が取れている時だけ。
-        UIBackgroundModes:
-          - location
+        # バックグラウンド位置更新はしない（修正バッチ3、2026-12-02で宣言ごと撤去）。
+        # UIBackgroundModes の location と NSLocationAlwaysAndWhenInUseUsageDescription は
+        # 復活させないこと。回帰ガードは LocationUsageDescriptionTests。
         # 位置情報の許可文言（フェーズI）。許可ダイアログと設定アプリの
         # 「位置情報」項目は、このキーが実バンドルの Info.plist にある時だけ
         # 現れる。settings 側の INFOPLIST_KEY_* では入らない（上記の注記参照）。
         # 回帰ガードは LocationUsageDescriptionTests。
         NSLocationWhenInUseUsageDescription: "犬友と合流するために、あなたが置いた「今ここ」の位置を表示します。位置が自動で共有されることはありません。"
-        NSLocationAlwaysAndWhenInUseUsageDescription: "アプリを閉じている間も「今ここ」を反映するために使います。許可した場合のみ有効です。"
 
   # 共有シート取り込み（フェーズJ）
   # iOSの共有シート経由でテキスト（およびURL付きテキスト）だけを受ける拡張。

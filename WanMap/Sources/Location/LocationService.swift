@@ -14,14 +14,11 @@ import SwiftLocation
 /// - 地図の中心を勝手に動かさない（初回表示と現在地ボタンの時だけ）。
 ///
 /// バッテリー方針：
-/// - 常時高精度GPSは回さない。フォアグラウンドは精度10m級（nearestTenMeters）の継続取得、
-///   バックグラウンド／アプリ終了後の再開は「有意な位置変化（significant-change）」ベース。
-///   大きな移動があった時だけシステムに起こされ、現在地が更新される
-///   （「今ここ」自体は自動では動かない）。
-/// - バックグラウンドで実際に反映され得るのは「常に許可（Always）」の時だけ。
-///   「アプリ使用中のみ（WhenInUse）」では開いている間に限られる
-///   （設定画面にもその状態を正直に表示する。許可導線は段階式：
-///   まず WhenInUse を取り、格上げは本人が設定画面から requestAlwaysUpgrade を押した時だけ）。
+/// - 常時高精度GPSは回さない。フォアグラウンドは精度10m級（nearestTenMeters）の継続取得。
+/// - バックグラウンド位置更新はしない（修正バッチ3、2026-12-02）。
+///   有意な位置変化（significant-change）の監視も、「常に許可（Always）」への
+///   格上げ導線も廃止した。現在地が更新されるのはアプリを開いている間だけ。
+///   許可は「アプリ使用中のみ（WhenInUse）」で足りる。
 @Observable
 final class LocationService {
     private(set) var currentFix: CLLocation?
@@ -40,34 +37,27 @@ final class LocationService {
 
     @ObservationIgnored private let location: Location
     @ObservationIgnored private var continuousTask: Task<Void, Never>?
-    @ObservationIgnored private var significantTask: Task<Void, Never>?
     @ObservationIgnored private var authorizationTask: Task<Void, Never>?
 
     /// - Parameter location: SwiftLocation の本体。DEBUG ではモックマネージャを
     ///   差し替えたものを注入できる（MockLocationManager.swift 参照）。
-    init(location: Location = Location(allowsBackgroundLocationUpdates: true)) {
+    init(location: Location = Location(allowsBackgroundLocationUpdates: false)) {
         self.location = location
         self.authorizationStatus = location.authorizationStatus
         // バッテリー配慮：最高精度の常時取得はしない。10m級でドッグラン規模には十分。
         location.accuracy = .nearestTenMeters
         startAuthorizationMonitoring()
-        // 前回までに許可済みなら、起動した時点で有意な位置変化の監視を自動で再開する。
-        // アプリがバックグラウンド再開で起動した時もここを通るのが、終了後再開の土台。
-        if authorizationStatus == .authorizedAlways || authorizationStatus == .authorizedWhenInUse {
-            startSignificantMonitoring()
-        }
     }
 
     deinit {
         continuousTask?.cancel()
-        significantTask?.cancel()
         authorizationTask?.cancel()
     }
 
     // MARK: - 公開API
 
-    /// まず「アプリ使用中のみ（WhenInUse）」を依頼し、継続取得と
-    /// 有意な位置変化の監視を始める。いきなり「常に許可」は求めない。
+    /// 「アプリ使用中のみ（WhenInUse）」を依頼し、継続取得を始める。
+    /// 「常に許可」は求めない（バックグラウンド更新はしない方針）。
     func requestPermissionAndStart() {
         guard !hideMode else { return }
         Task { @MainActor [weak self] in
@@ -80,29 +70,10 @@ final class LocationService {
         }
     }
 
-    /// 「常に許可（Always）」への格上げを依頼する（設定画面のボタンから呼ぶ）。
-    /// 取れたかどうかは authorizationStatus 側で判断して表示する
-    /// （取れていないのに「バックグラウンドで動く」とは表示しない）。
-    func requestAlwaysUpgrade() async {
-        guard !hideMode else { return }
-        _ = try? await location.requestPermission(.always)
-        authorizationStatus = location.authorizationStatus
-        startSignificantMonitoring()
-    }
-
-    /// 「常に許可」＝アプリを閉じている間も大きな移動を拾って現在地を
-    /// 更新できる状態かどうか（「今ここ」は自動では動かない）
-    var isBackgroundReflectionAvailable: Bool {
-        authorizationStatus == .authorizedAlways
-    }
-
     func stop() {
         continuousTask?.cancel()
         continuousTask = nil
-        significantTask?.cancel()
-        significantTask = nil
         location.stopUpdatingLocation()
-        location.stopMonitoringSignificantLocationChanges()
     }
 
     // MARK: - 監視の開始
@@ -110,7 +81,6 @@ final class LocationService {
     private func startMonitoring() {
         guard !hideMode else { return }
         startContinuousMonitoring()
-        startSignificantMonitoring()
     }
 
     /// フォアグラウンド用：アプリを開いている間の継続取得（精度10m級）。
@@ -136,27 +106,6 @@ final class LocationService {
                 // 開始できなかった場合も画面は壊さない
             }
             self.continuousTask = nil
-        }
-    }
-
-    /// バックグラウンド／終了後再開用：有意な位置変化（大きな移動）だけを拾う。
-    /// 実際にアプリが起こされるのは「常に許可」の時。それ以外では開いている間の補助になる。
-    private func startSignificantMonitoring() {
-        guard !hideMode, significantTask == nil else { return }
-        guard authorizationStatus == .authorizedWhenInUse || authorizationStatus == .authorizedAlways else { return }
-        significantTask = Task { @MainActor [weak self] in
-            guard let self else { return }
-            let stream = await self.location.startMonitoringSignificantLocationChanges()
-            for await event in stream {
-                if Task.isCancelled { break }
-                switch event {
-                case .didUpdateLocations(let locations):
-                    if let last = locations.last { self.applyFix(last) }
-                case .didFailWithError, .didPaused, .didResume:
-                    break
-                }
-            }
-            self.significantTask = nil
         }
     }
 

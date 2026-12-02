@@ -347,11 +347,6 @@ struct SettingsView: View {
                         Text(authorizationStatusText)
                             .foregroundStyle(.secondary)
                     }
-                    if location.authorizationStatus == .authorizedWhenInUse {
-                        Button("アプリを閉じている間の移動も検知する（常に許可）") {
-                            Task { await location.requestAlwaysUpgrade() }
-                        }
-                    }
                 } header: {
                     Text("位置情報")
                 } footer: {
@@ -580,16 +575,9 @@ struct SettingsView: View {
     }
 
     private var locationFooterText: String {
-        var text = "位置はこの端末の中だけに保存され、外に送られることはありません。「今ここ」は置いてから2時間で自動的に消え、新しい位置を置くと前の場所は残りません。「今ここ」は本人が地図で置いた時だけ動き、移動に自動ではついてきません。"
-        switch location.authorizationStatus {
-        case .authorizedAlways:
-            text += "「常に許可」なので、アプリを閉じている間も大きな移動を検知して現在地を更新できます（常時GPSではなく、大きな移動の検知ベースです）。"
-        case .authorizedWhenInUse:
-            text += "今の許可では、現在地が更新されるのはアプリを開いている間だけです。閉じている間の移動も検知するには「常に許可」が必要です。"
-        case .denied, .restricted:
+        var text = "位置はこの端末の中だけに保存され、外に送られることはありません。「今ここ」は置いてから2時間で自動的に消え、新しい位置を置くと前の場所は残りません。「今ここ」は本人が地図で置いた時だけ動き、移動に自動ではついてきません。現在地が更新されるのはアプリを開いている間だけです。"
+        if location.authorizationStatus == .denied || location.authorizationStatus == .restricted {
             text += "位置情報が許可されていないため、「今ここ」は使えません。端末の設定アプリから許可できます。"
-        default:
-            break
         }
         return text
     }

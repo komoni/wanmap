@@ -21,9 +21,14 @@ final class LocationUsageDescriptionTests: XCTestCase {
                        "NSLocationWhenInUseUsageDescription が実バンドルの Info.plist にありません（許可ダイアログが出ません）")
     }
 
-    func testAlwaysUsageDescriptionExists() {
-        let value = Bundle.main.object(forInfoDictionaryKey: "NSLocationAlwaysAndWhenInUseUsageDescription") as? String
-        XCTAssertFalse(value?.isEmpty ?? true,
-                       "NSLocationAlwaysAndWhenInUseUsageDescription が実バンドルの Info.plist にありません（「常に許可」への格上げができません）")
+    /// バックグラウンド位置更新をしない方針（修正バッチ3、2026-12-02）の回帰ガード。
+    /// 「常に許可」の文言と UIBackgroundModes の location 宣言が復活していないことを確認する。
+    func testBackgroundLocationIsNotDeclared() {
+        let always = Bundle.main.object(forInfoDictionaryKey: "NSLocationAlwaysAndWhenInUseUsageDescription") as? String
+        XCTAssertNil(always,
+                     "NSLocationAlwaysAndWhenInUseUsageDescription が復活しています（バックグラウンド位置更新はしない方針です）")
+        let modes = Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? []
+        XCTAssertFalse(modes.contains("location"),
+                       "UIBackgroundModes に location が復活しています（バックグラウンド位置更新はしない方針です）")
     }
 }
