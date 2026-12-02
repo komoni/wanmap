@@ -121,8 +121,8 @@ targets:
       path: Sources/Info.plist
       properties:
         UILaunchScreen: {}
-        # ホーム画面の表示名（フェーズL）
-        CFBundleDisplayName: WanMap
+        # ホーム画面の表示名（フェーズL）。2026-12-02 本人決定で BowWowNow へ改称（表示名のみ。バンドルID等は不変）
+        CFBundleDisplayName: BowWowNow
         # 縦向き前提のアプリなので、サポート向きを Portrait のみに明示する（フェーズL）。
         # これが無いと CI で「All interface orientations must be supported unless
         # the app requires full screen.」の警告が出る。
