@@ -190,7 +190,16 @@ final class SyncService {
         retryCounts[uid] = attempt
         retryTasks[uid]?.cancel()
         retryTasks[uid] = nil
-        guard attempt <= 8 else { return }
+        guard attempt <= 8 else {
+            // 上限まで失敗し続けた＝恒常的な拒否（閲覧ゲート等）とみなし、
+            // 保持していた前回値をここで掃除する。一時的なエラーでは
+            // ここに来ないため、表示の点滅は起きない。
+            friendPlansByUid[uid] = nil
+            friendPresenceByUid[uid] = nil
+            presenceIds[uid] = nil
+            publishFriendPlans()
+            return
+        }
         let delay = min(60.0, pow(2.0, Double(attempt)))  // 2,4,8,16,32,60,60,60 秒
         retryTasks[uid] = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(delay))
@@ -213,10 +222,11 @@ final class SyncService {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 if error != nil {
-                    // 閲覧ゲートで弾かれた等。その友達の予定は空として扱い、
-                    // 死んだ購読は張り直す（scheduleResubscribe の背景コメント参照）
-                    self.friendPlansByUid[uid] = []
-                    self.publishFriendPlans()
+                    // 死んだ購読は張り直す（scheduleResubscribe の背景コメント参照）。
+                    // エラー時に手元のデータを消すと、再購読のたびに表示が
+                    // 点滅する（2026-12-02 本人の実地指摘）。前回値を保持し、
+                    // 恒常的な拒否だった場合は再試行の上限到達時に掃除する
+                    // （scheduleResubscribe 側）。
                     self.scheduleResubscribe(uid: uid)
                     return
                 }
@@ -232,9 +242,8 @@ final class SyncService {
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     if error != nil {
-                        // 死んだ購読は張り直す（plans 側と同じ。scheduleResubscribe 参照）
-                        self.friendPresenceByUid[uid] = nil
-                        self.publishFriendPlans()
+                        // 死んだ購読は張り直す（plans 側と同じ。データは
+                        // 消さず前回値を保持する。scheduleResubscribe 参照）
                         self.scheduleResubscribe(uid: uid)
                         return
                     }
