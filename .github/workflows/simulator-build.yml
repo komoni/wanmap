@@ -28,6 +28,28 @@ jobs:
             -derivedDataPath build/sim \
             ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_ALLOWED=NO
+      - name: Ad-hoc sign with keychain entitlements (simulator only)
+        working-directory: WanMap
+        run: |
+          cat > /tmp/sim.entitlements <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>application-identifier</key>
+            <string>HZ4R7985Y6.jp.wanmap.app</string>
+            <key>com.apple.developer.team-identifier</key>
+            <string>HZ4R7985Y6</string>
+            <key>keychain-access-groups</key>
+            <array>
+              <string>HZ4R7985Y6.jp.wanmap.app</string>
+            </array>
+          </dict>
+          </plist>
+          PLIST
+          APP=build/sim/Build/Products/Debug-iphonesimulator/WanMap.app
+          codesign --force --sign - --entitlements /tmp/sim.entitlements --timestamp=none "$APP"
+          codesign -dv "$APP"
       - name: Package .app
         working-directory: WanMap
         run: |
