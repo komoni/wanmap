@@ -140,7 +140,12 @@ struct DayPlansView: View {
                     // （実機フィードバック、2026-11-23。カレンダーと揃える）
                     BreedIconView(asset: dogIconAsset(for: plan), size: 34)
                 } else {
-                    Circle().fill(WanStyle.lavender.opacity(0.55)).frame(width: 34, height: 34)
+                    // 自分の予定はラベンダー、友達の予定はアプリコットで色分け
+                    // （修正バッチ4、2026-12-02。カレンダーのチップと揃える）
+                    Circle().fill(plan.ownerUid == nil
+                                  ? WanStyle.lavender.opacity(0.55)
+                                  : WanStyle.apricot.opacity(0.55))
+                        .frame(width: 34, height: 34)
                     Text("🐶")
                 }
             }

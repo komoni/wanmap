@@ -496,7 +496,7 @@ struct CalendarView: View {
                 .padding(.horizontal, 3)
                 .padding(.vertical, 1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(themeStore.chipColor, in: Capsule())
+                .background(chipBackground(for: plan), in: Capsule())
             }
             // 3件目以降はセルに収まらない。隠れていること自体を伝える
             // （第2単位の追加点、2026-11-12。情報の欠落は演出より先に直す）
@@ -526,6 +526,13 @@ struct CalendarView: View {
         .accessibilityAddTraits(.isButton)
         .modifier(DayZoomSource(dayID: calendar.startOfDay(for: day),
                                 namespace: dayZoomNamespace))
+    }
+
+    /// 予定チップの地色：自分の予定は設定で選んだチップ色、友達の予定は
+    /// アプリコットで色分けする（修正バッチ4、2026-12-02）。
+    /// 友達の予定は ownerUid が付いていることで判別する（自分の予定は nil）。
+    private func chipBackground(for plan: Plan) -> Color {
+        plan.ownerUid == nil ? themeStore.chipColor : WanStyle.apricot.opacity(0.55)
     }
 
     /// 日セルの読み上げラベル（例：「11月15日（土）、予定3件：ドッグウィズ、sea、ほか1件」）

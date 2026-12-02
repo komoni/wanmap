@@ -27,6 +27,8 @@ struct FriendsView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var searchText = ""
+    /// サーバー検索の入力は「wan-」固定で、後ろ6文字だけを打つ（修正バッチ4、2026-12-02）
+    @State private var searchSuffix = ""
     @State private var showMyQR = false
     @State private var showQRAdd = false
     @State private var message: String?
@@ -143,16 +145,33 @@ struct FriendsView: View {
         }
     }
 
-    /// サインイン中：表示IDの完全一致でサーバーから探す
+    /// 入力の整形：英小文字と数字だけ・最大6文字。
+    /// 「wan-xxxxxx」を丸ごと貼った場合は接頭辞を落として後ろ6文字にする。
+    private static func sanitizeSuffix(_ raw: String) -> String {
+        var s = raw.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        if s.hasPrefix("wan"), s.count > 6 { s.removeFirst(3) }
+        return String(s.prefix(6))
+    }
+
+    /// サインイン中：表示IDの完全一致でサーバーから探す。
+    /// 入力は「wan-」固定表示＋後ろ6文字だけ（修正バッチ4、2026-12-02）。
     private var serverSearchSection: some View {
         Section("友達を探す") {
             HStack {
-                TextField("相手の表示ID（wan-xxxxxx）", text: $searchText)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                HStack(spacing: 0) {
+                    Text("wan-")
+                        .foregroundStyle(.secondary)
+                    TextField("xxxxxx", text: $searchSuffix)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .onChange(of: searchSuffix) { _, newValue in
+                            let cleaned = Self.sanitizeSuffix(newValue)
+                            if cleaned != newValue { searchSuffix = cleaned }
+                        }
+                }
                 Button("探す") {
                     serverSearch = .searching
-                    let code = searchText
+                    let code = "wan-" + searchSuffix
                     Task {
                         switch await friendService.lookup(displayId: code) {
                         case .found(let uid):
@@ -166,7 +185,7 @@ struct FriendsView: View {
                     }
                 }
                 .buttonStyle(.bordered)
-                .disabled(searchText.trimmingCharacters(in: .whitespaces).isEmpty
+                .disabled(searchSuffix.count != 6
                           || serverSearch == .searching)
             }
             switch serverSearch {
@@ -216,7 +235,7 @@ struct FriendsView: View {
                                 if friendService.errorMessage == nil {
                                     message = "申請を送りました"
                                     serverSearch = .idle
-                                    searchText = ""
+                                    searchSuffix = ""
                                 }
                             }
                         }
@@ -343,19 +362,16 @@ struct FriendsView: View {
         }
     }
 
-    /// 友達の行のラベル：犬種アイコン＋名前＋表示ID。
+    /// 友達の行のラベル：犬種アイコン＋名前だけ。
+    /// 表示IDは出さない（本人の原則「ID検索以外では全部友達の名前にする」、
+    /// 修正バッチ4、2026-12-02）。
     /// アイコンの解決は地図・設定と同じ（未設定・未制作はミックスに寄せる）。
     private func userRowLabel(_ user: AppUser) -> some View {
         HStack(spacing: 10) {
             BreedIconView(asset: breedStore.markerIconAsset(breedId: user.breedId,
                                                              colorId: user.dogColorId),
                           size: 36)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(friendDisplayName(user))
-                Text(user.publicId)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            Text(friendDisplayName(user))
         }
     }
 }
