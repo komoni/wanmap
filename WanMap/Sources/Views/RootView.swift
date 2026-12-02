@@ -197,6 +197,9 @@ struct RootView: View {
                 // バックグラウンドにいる間に2時間を迎えた「今ここ」を、
                 // 復帰した時点で保存データからも掃除する（表示側は常に除外済み）
                 planStore.pruneExpiredPresence()
+                // 削除旗の判定が起動時の通信失敗で持ち越しになっていたら、
+                // 復帰のタイミングで再判定する（修正バッチ2）
+                Task { await authService.retryPendingSignInCheck() }
             }
         }
         .sheet(item: $sharedImport) { request in

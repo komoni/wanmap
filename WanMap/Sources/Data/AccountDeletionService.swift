@@ -34,8 +34,14 @@ final class AccountDeletionService {
         phase = .working
         do {
             statusText = "削除の準備をしています"
-            try await db.collection("deletionJobs").document(uid)
-                .setData(["startedAt": FieldValue.serverTimestamp()])
+            // 状態旗は「無ければ作る」だけにする。再開時に既にある旗へ
+            // setData すると更新扱いになり、ルール（作成・削除のみ許可）で
+            // 弾かれて再開が最初の一歩で失敗するため。
+            let jobRef = db.collection("deletionJobs").document(uid)
+            let jobSnap = try await jobRef.getDocument(source: .server)
+            if !jobSnap.exists {
+                try await jobRef.setData(["startedAt": FieldValue.serverTimestamp()])
+            }
             let userRef = db.collection("users").document(uid)
             let userSnap = try await userRef.getDocument()
             // 再開時は AuthService が表示IDを持たないため、文書側から拾う

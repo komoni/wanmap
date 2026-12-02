@@ -170,26 +170,59 @@ final class AuthService {
 
     /// 削除の状態旗（deletionJobs/{uid}）が残っていたら、プロフィールには
     /// 触らず deletionPending を立てる（削除の再開が優先。設計 v0.3）。
+    /// 旗の読み取りに失敗した時は「旗なし」と決めつけない：削除済みの
+    /// users 文書が無い状態で ensureProfile へ進むと、新規プロフィールを
+    /// 作って削除途中のアカウントを復活させてしまう（修正バッチ2で発見）。
+    /// 判定できない時はプロフィールに触らず、再判定の機会を待つ。
     private func handleSignedIn(uid: String, appleDisplayName: String?) async {
-        if await hasDeletionJob(uid: uid) {
+        switch await deletionJobState(uid: uid) {
+        case .exists:
             deletionPending = true
             displayId = nil
             serverDisplayName = nil
+        case .absent:
+            deletionPending = false
+            await ensureProfile(uid: uid, appleDisplayName: appleDisplayName)
+        case .unknown:
+            // 前面復帰時（retryPendingSignInCheck）か次のサインインで再判定する
             return
         }
-        deletionPending = false
-        await ensureProfile(uid: uid, appleDisplayName: appleDisplayName)
     }
 
-    private func hasDeletionJob(uid: String) async -> Bool {
+    private enum DeletionJobState {
+        case exists
+        case absent
+        case unknown
+    }
+
+    private func deletionJobState(uid: String) async -> DeletionJobState {
         do {
+            // 起動直後のキャッシュに古い「無い」が残っていると再開を取りこぼす
+            // ため、サーバー側の状態で判定する
             let doc = try await Firestore.firestore()
-                .collection("deletionJobs").document(uid).getDocument()
-            return doc.exists
+                .collection("deletionJobs").document(uid)
+                .getDocument(source: .server)
+            return doc.exists ? .exists : .absent
         } catch {
-            // 読めない時は通常の流れへ（次回サインインで再判定される）
-            return false
+            return .unknown
         }
+    }
+
+    /// 削除旗の判定が通信失敗で持ち越しになった時、前面復帰のタイミングで
+    /// 再判定するための入口（RootView の scenePhase から呼ぶ）。
+    /// プロフィール未読込（表示IDが nil）で、削除の再開ゲート表示中でない
+    /// 時だけ動く。
+    func retryPendingSignInCheck() async {
+        guard let uid, displayId == nil, !deletionPending else { return }
+        await handleSignedIn(uid: uid, appleDisplayName: nil)
+    }
+
+    /// 削除が完了した時に、再開ゲートを確実に下ろす（AccountDeletionView
+    /// から呼ぶ）。Auth ユーザー削除に伴うサインアウトでも下りるが、
+    /// セッションが既に無いまま完了する経路ではリスナー通知が来ないため、
+    /// 明示的にも下ろす。
+    func clearDeletionPending() {
+        deletionPending = false
     }
 
     // MARK: - プロフィール（users ドキュメントと表示IDの採番）
