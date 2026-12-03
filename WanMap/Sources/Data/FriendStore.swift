@@ -35,7 +35,7 @@ final class FriendStore {
     /// 連携中の自分の犬情報（犬種・毛色）の転送先（FriendService が設定する）。
     /// 引数は（犬種ID・毛色ID）。写真チップ（2026-12-01）で、友達側の
     /// 犬種アイコンチップが実データで出るよう users 文書へ同期するために使う
-    @ObservationIgnored var serverDogProfileHandler: ((String?, String?) -> Void)?
+    @ObservationIgnored var serverDogProfileHandler: ((String?, String?, String?) -> Void)?
 
     /// サーバー状態の反映（FriendService から呼ばれる）
     func applyServerRelations(_ newRelations: [FriendRelation]) {
@@ -203,6 +203,7 @@ final class FriendStore {
     func updateMyDogName(_ name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         me.dogName = trimmed.isEmpty ? nil : trimmed
+        notifyServerDogProfile()
         save()
     }
 
@@ -222,10 +223,10 @@ final class FriendStore {
         save()
     }
 
-    /// サーバー連携中は、自分の犬の犬種・毛色を users 文書へも送る
+    /// サーバー連携中は、自分の犬の名前・犬種・毛色を users 文書へも送る
     private func notifyServerDogProfile() {
         if serverDriven {
-            serverDogProfileHandler?(me.breedId, me.dogColorId)
+            serverDogProfileHandler?(me.breedId, me.dogColorId, me.dogName)
         }
     }
 

@@ -22,4 +22,25 @@ final class FriendServiceTests: XCTestCase {
         XCTAssertEqual(FriendService.normalizeCode("@wan-abc234"), "wan-abc234")
         XCTAssertEqual(FriendService.normalizeCode("wan-abc234"), "wan-abc234")
     }
+
+    func testProfileUserは犬の名前も拾う() {
+        let user = FriendService.profileUser(uid: "uid-x", data: [
+            "displayId": "wan-abc123",
+            "displayName": "",
+            "dogName": "ポチ",
+            "dogBreedId": "shiba",
+        ])
+        XCTAssertEqual(user.dogName, "ポチ")
+        XCTAssertEqual(user.displayName, "wan-abc123")
+        XCTAssertEqual(user.breedId, "shiba")
+    }
+
+    func testProfileUserは犬の名前が無ければnil() {
+        let user = FriendService.profileUser(uid: "uid-y", data: [
+            "displayId": "wan-def456",
+            "displayName": "タロウ",
+        ])
+        XCTAssertNil(user.dogName)
+        XCTAssertEqual(user.displayName, "タロウ")
+    }
 }

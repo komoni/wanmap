@@ -69,7 +69,7 @@ final class FriendService {
     // MARK: - プロフィール文書の解析（単体テスト対象）
 
     /// users 文書のデータから AppUser を組み立てる。
-    /// 犬種・毛色・写真の版数も拾う（写真チップ、2026-12-01）。
+    /// 犬の名前・犬種・毛色・写真の版数も拾う（写真チップ、2026-12-01）。
     /// 写真本体（bytes）はここでは持たず、DogPhotoStore のキャッシュへ分離する
     nonisolated static func profileUser(uid: String, data: [String: Any]) -> AppUser {
         let displayId = data["displayId"] as? String ?? ""
@@ -77,7 +77,7 @@ final class FriendService {
         return AppUser(internalId: uid,
                        appIssuedId: displayId,
                        displayName: name.isEmpty ? displayId : name,
-                       dogName: nil,
+                       dogName: data["dogName"] as? String,
                        breedId: data["dogBreedId"] as? String,
                        dogColorId: data["dogColorId"] as? String,
                        dogPhotoVersion: data["dogPhotoVersion"] as? Int)
@@ -98,14 +98,14 @@ final class FriendService {
         store.serverHideHandler = { [weak self] targetId, hide in
             Task { await self?.setHidden(targetUid: targetId, hidden: hide) }
         }
-        store.serverDogProfileHandler = { [weak self] breedId, colorId in
-            Task { await self?.updateOwnDogProfile(breedId: breedId, colorId: colorId) }
+        store.serverDogProfileHandler = { [weak self] breedId, colorId, dogName in
+            Task { await self?.updateOwnDogProfile(breedId: breedId, colorId: colorId, dogName: dogName) }
         }
         dogPhotoStore.uploadHandler = { [weak self] data, version in
             Task { await self?.uploadOwnPhoto(data: data, version: version) }
         }
         // 自分の犬情報の初期整合：写真は版数が進んでいる方を取り込み、
-        // 犬種・毛色は端末の設定をサーバーへ送る
+        // 名前・犬種・毛色は端末の設定をサーバーへ送る
         Task { await self.syncOwnProfileOnStart(store: store, dogPhotoStore: dogPhotoStore) }
 
         let db = Firestore.firestore()
@@ -499,7 +499,7 @@ final class FriendService {
             await uploadOwnPhoto(data: dogPhotoStore.myPhotoData,
                                  version: dogPhotoStore.myPhotoVersion)
         }
-        await updateOwnDogProfile(breedId: store.me.breedId, colorId: store.me.dogColorId)
+        await updateOwnDogProfile(breedId: store.me.breedId, colorId: store.me.dogColorId, dogName: store.me.dogName)
     }
 
     /// 自分の写真を users 文書へ書く（取りやめは写真フィールドの削除で伝える）
@@ -518,8 +518,8 @@ final class FriendService {
             .setData(fields, merge: true)
     }
 
-    /// 自分の犬の犬種・毛色を users 文書へ書く（未設定はフィールドの削除）
-    private func updateOwnDogProfile(breedId: String?, colorId: String?) async {
+    /// 自分の犬の名前・犬種・毛色を users 文書へ書く（未設定はフィールドの削除）
+    private func updateOwnDogProfile(breedId: String?, colorId: String?, dogName: String?) async {
         guard let myUid else { return }
         var fields: [String: Any] = [:]
         if let breedId {
@@ -531,6 +531,11 @@ final class FriendService {
             fields["dogColorId"] = colorId
         } else {
             fields["dogColorId"] = FieldValue.delete()
+        }
+        if let dogName {
+            fields["dogName"] = dogName
+        } else {
+            fields["dogName"] = FieldValue.delete()
         }
         try? await Firestore.firestore().collection("users").document(myUid)
             .setData(fields, merge: true)
