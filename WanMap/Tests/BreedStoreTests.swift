@@ -26,9 +26,9 @@ final class BreedStoreTests: XCTestCase {
         XCTAssertEqual(colorCount, 107, "毛色の総数はラインアップ表（107）と一致すること")
     }
 
-    func testBundledMaster_制作済みアイコンは47枚() {
+    func testBundledMaster_制作済みアイコンは107枚() {
         let iconCount = store.breeds.flatMap(\.colors).filter { $0.icon != nil }.count
-        XCTAssertEqual(iconCount, 50, "ハスキー4＋プードル5＋チワワ5＋ミックス1＋柴4＋マルプー3＋ダックス4＋ポメ5＋ボーダー4＋ゴールデン2＋シュナウザー4＋フレブル4＋チワプー2＋ゴールデンドゥードル2＋マルチーズ1")
+        XCTAssertEqual(iconCount, 107, "ミックス1＋トイプードル5＋チワワ5＋柴犬4＋マルプー3＋ミニチュアダックスフンド4＋ポメラニアン5＋ボーダーコリー4＋ゴールデンレトリーバー2＋ミニチュアシュナウザー4＋フレンチブルドッグ4＋チワプー2＋ゴールデンドゥードル2＋マルチーズ1＋ビションフリーゼ1＋ウェルシュコーギーペンブローク2＋シベリアンハスキー4＋キャバリアキングチャールズスパニエル4＋ヨークシャーテリア1＋シーズー3＋ラブラドールレトリバー3＋イタリアングレーハウンド3＋ジャックラッセルテリア3＋パグ3＋ペキニーズ3＋ミニチュアピンシャー3＋ボストンテリア2＋シェットランドシープドッグ3＋サモエド1＋アメリカンコッカースパニエル3＋ドーベルマン2＋アラスカンマラミュート3＋バーニーズマウンテンドッグ1＋ウエストハイランドホワイトテリア1＋ブルドッグ3＋パピヨン3＋ビーグル2＋日本スピッツ1＋秋田犬3")
     }
 
     // MARK: - 正規化と検索
@@ -107,7 +107,10 @@ final class BreedStoreTests: XCTestCase {
                 color.icon == nil ? (breedId: breed.id, colorId: color.id) : nil
             }
         }.first
-        let pair = try XCTUnwrap(unproduced, "未制作の色がマスタに1件も無い")
+        // 2026-12-04 に全107色のアイコンが揃ったため、未制作の色が無い間は
+        // この検証はスキップする（将来、未制作の色がマスタへ追加されたら自動で有効になる）
+        try XCTSkipIf(unproduced == nil, "全色のアイコンが制作済みのため未制作色の検証はスキップ")
+        let pair = try XCTUnwrap(unproduced)
         XCTAssertEqual(store.markerIconAsset(breedId: pair.breedId, colorId: pair.colorId),
                        BreedStore.fallbackIconAsset)
     }
