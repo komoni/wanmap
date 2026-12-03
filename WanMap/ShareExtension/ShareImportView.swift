@@ -11,7 +11,7 @@ struct ShareImportView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("WanMapに取り込む", systemImage: "doc.on.clipboard")
+            Label("BowWowNowに取り込む", systemImage: "doc.on.clipboard")
                 .font(.headline)
 
             if let text {

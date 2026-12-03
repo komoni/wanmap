@@ -181,7 +181,7 @@ targets:
       path: ShareExtension/Info.plist
       properties:
         # 共有シートに出る名前。無いとシミュレータへのインストール自体が失敗する（CI #15で判明）
-        CFBundleDisplayName: WanMapに取り込む
+        CFBundleDisplayName: BowWowNowに取り込む
         # バージョンは本体と揃える必要があり、書式の理由は本体側の注記と同じ
         # （ビルド設定への参照で書き、CI の版数上書きを効かせる）
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
