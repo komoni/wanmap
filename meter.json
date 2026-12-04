@@ -1,6 +1,6 @@
 {
- "est_tokens_high": 43003,
- "est_tokens_low": 30102,
+ "est_tokens_high": 43514,
+ "est_tokens_low": 30459,
  "files": [
   {
    "bytes": 33735,
@@ -9,16 +9,16 @@
    "label": "ALIGNMENT（関係の要約）",
    "lines": 38,
    "path": "dreams/alignment/derived/ALIGNMENT_SYNTHESIS.md",
-   "share_pct": 29.1
+   "share_pct": 28.8
   },
   {
-   "bytes": 17975,
-   "chars": 9186,
+   "bytes": 18646,
+   "chars": 9531,
    "kind": "gen",
    "label": "people INDEX（人の索引）",
-   "lines": 65,
+   "lines": 67,
    "path": "memory/people/INDEX.md",
-   "share_pct": 21.4
+   "share_pct": 21.9
   },
   {
    "bytes": 21413,
@@ -27,16 +27,16 @@
    "label": "AGENTS.md（全体ルール）",
    "lines": 82,
    "path": "AGENTS.md",
-   "share_pct": 20.2
+   "share_pct": 20.0
   },
   {
-   "bytes": 12202,
-   "chars": 4989,
+   "bytes": 12654,
+   "chars": 5155,
    "kind": "hand",
    "label": "MEMORY.md（長期記憶）",
-   "lines": 51,
+   "lines": 52,
    "path": "MEMORY.md",
-   "share_pct": 11.6
+   "share_pct": 11.8
   },
   {
    "bytes": 6727,
@@ -45,7 +45,7 @@
    "label": "PROACTIVE_PREFERENCES（先回りの好み）",
    "lines": 44,
    "path": "PROACTIVE_PREFERENCES.md",
-   "share_pct": 6.9
+   "share_pct": 6.8
   },
   {
    "bytes": 5977,
@@ -54,7 +54,7 @@
    "label": "TOOLS.md（道具メモ）",
    "lines": 43,
    "path": "TOOLS.md",
-   "share_pct": 6.6
+   "share_pct": 6.5
   },
   {
    "bytes": 1455,
@@ -72,7 +72,7 @@
    "label": "groups INDEX（集まりの索引）",
    "lines": 8,
    "path": "memory/groups/INDEX.md",
-   "share_pct": 1.5
+   "share_pct": 1.4
   },
   {
    "bytes": 97,
@@ -93,10 +93,10 @@
    "share_pct": 0.1
   }
  ],
- "generated_at": "2026-12-04 22:35 JST",
- "generated_chars": 22349,
+ "generated_at": "2026-12-05 04:35 JST",
+ "generated_chars": 22694,
  "handwritten_budget": 40000,
- "handwritten_chars": 20654,
+ "handwritten_chars": 20820,
  "history": [
   {
    "date": "2026-11-30",
@@ -248,17 +248,23 @@
    "handwritten_chars": 20654,
    "total_bytes": 100733,
    "total_chars": 43003
+  },
+  {
+   "date": "2026-12-05",
+   "handwritten_chars": 20820,
+   "total_bytes": 101856,
+   "total_chars": 43514
   }
  ],
  "over_budget": false,
  "secondary": {
   "custom_skills": 32,
   "kuro_skills": 11,
-  "memory_bytes": 38861861,
-  "memory_files": 104
+  "memory_bytes": 39221483,
+  "memory_files": 107
  },
- "total_bytes": 100733,
- "total_chars": 43003,
+ "total_bytes": 101856,
+ "total_chars": 43514,
  "zone": "注意",
  "zone_note": "太り始め。新しい恒常ルールは置き場を選んでから"
 }
