@@ -1,6 +1,6 @@
 {
- "est_tokens_high": 42928,
- "est_tokens_low": 30049,
+ "est_tokens_high": 43003,
+ "est_tokens_low": 30102,
  "files": [
   {
    "bytes": 33735,
@@ -9,7 +9,7 @@
    "label": "ALIGNMENT（関係の要約）",
    "lines": 38,
    "path": "dreams/alignment/derived/ALIGNMENT_SYNTHESIS.md",
-   "share_pct": 29.2
+   "share_pct": 29.1
   },
   {
    "bytes": 17975,
@@ -27,16 +27,16 @@
    "label": "AGENTS.md（全体ルール）",
    "lines": 82,
    "path": "AGENTS.md",
-   "share_pct": 20.3
+   "share_pct": 20.2
   },
   {
-   "bytes": 11997,
-   "chars": 4914,
+   "bytes": 12202,
+   "chars": 4989,
    "kind": "hand",
    "label": "MEMORY.md（長期記憶）",
    "lines": 51,
    "path": "MEMORY.md",
-   "share_pct": 11.4
+   "share_pct": 11.6
   },
   {
    "bytes": 6727,
@@ -93,10 +93,10 @@
    "share_pct": 0.1
   }
  ],
- "generated_at": "2026-12-04 18:22 JST",
+ "generated_at": "2026-12-04 22:35 JST",
  "generated_chars": 22349,
  "handwritten_budget": 40000,
- "handwritten_chars": 20579,
+ "handwritten_chars": 20654,
  "history": [
   {
    "date": "2026-11-30",
@@ -242,17 +242,23 @@
    "handwritten_chars": 20579,
    "total_bytes": 100528,
    "total_chars": 42928
+  },
+  {
+   "date": "2026-12-04",
+   "handwritten_chars": 20654,
+   "total_bytes": 100733,
+   "total_chars": 43003
   }
  ],
  "over_budget": false,
  "secondary": {
   "custom_skills": 32,
   "kuro_skills": 11,
-  "memory_bytes": 38592272,
+  "memory_bytes": 38861861,
   "memory_files": 104
  },
- "total_bytes": 100528,
- "total_chars": 42928,
+ "total_bytes": 100733,
+ "total_chars": 43003,
  "zone": "注意",
  "zone_note": "太り始め。新しい恒常ルールは置き場を選んでから"
 }
