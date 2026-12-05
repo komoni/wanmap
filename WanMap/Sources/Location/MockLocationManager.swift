@@ -68,7 +68,13 @@ final class MockLocationManager: LocationManagerProtocol {
         completion?(nil)
     }
 
-    func startUpdatingLocation() { isUpdatingLocation = true }
+    func startUpdatingLocation() {
+        isUpdatingLocation = true
+        // 実GPSは更新開始後に現在地を継続配信する。モックの emit は1回だけの
+        // ため、許可前に流れた分が失われると二度と届かない（CI run 175 の
+        // フロー2失敗で確定）。開始時に最後の emit を再送して実機に寄せる
+        if let lastEmittedLocation { emitLocation(lastEmittedLocation) }
+    }
     func stopUpdatingLocation() { isUpdatingLocation = false }
     func requestLocation() {
         if let lastEmittedLocation { emitLocation(lastEmittedLocation) }

@@ -191,10 +191,14 @@ final class WanMapFlowTests: XCTestCase {
         app.buttons["閉じる"].tap()
         XCTAssertTrue(app.buttons["今日"].waitForExistence(timeout: 10),
                       "カレンダーに戻れませんでした")
-        let chip = app.staticTexts.matching(
-            NSPredicate(format: "label BEGINSWITH 'SK'")).firstMatch
-        XCTAssertTrue(chip.waitForExistence(timeout: 10),
-                      "カレンダーの予定チップが見つかりませんでした")
+        // 月チップは round2 P0-4 で場所名テキストを無くした（犬種アイコン＋
+        // 時間帯1文字）。予定の有無は今日のセルの読み上げラベル（場所名を
+        // 含む）で確認する（CI run 175 の失敗で追随）
+        let todayCell = dayCellElement(on: Date())
+        XCTAssertTrue(todayCell.waitForExistence(timeout: 10),
+                      "今日のセルが見つかりませんでした")
+        XCTAssertTrue(todayCell.label.contains("SKドッグラン"),
+                      "カレンダーの予定チップが見つかりませんでした: \(todayCell.label)")
         attachScreenshot("flow03-chip-color-mint")
 
         // 後片付け：デフォルト（ラベンダー）に戻し、後続の画面撮影に影響を残さない
@@ -491,16 +495,24 @@ final class WanMapFlowTests: XCTestCase {
         attachScreenshot("demo-aichi-01-register")
         dismissTopSheetByDrag()
 
-        // --- 月表示：初回月に予定チップ（場所名）が出る ---
+        // --- 月表示：初回月に予定チップが出る ---
+        // 月チップは round2 P0-4 で場所名テキストを無くしたため、確認は
+        // 初回日のセルの読み上げラベル（場所名を含む）で行う
+        // （CI run 175 の失敗で追随）。
         // 月グリッドの日別グルーピングは端末タイムゾーン基準のため、実行環境の
         // タイムゾーンによってはチップが前月末のセルへ寄ることがある。
-        // その場合は前月側も確認し、日の所属そのものは日別一覧と単体テストで担保する。
-        let chip = app.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS 'ドッグウィズ'")).firstMatch
-        if !chip.waitForExistence(timeout: 5) {
+        // その場合は前月側の前日セルも確認し、日の所属そのものは日別一覧と
+        // 単体テストで担保する。
+        let firstCell = dayCellElement(on: first1)
+        _ = firstCell.waitForExistence(timeout: 5)
+        if !firstCell.label.contains("ドッグウィズ") {
             navigateCalendar(toMonthContaining: cal.date(byAdding: .month, value: -1, to: first1)!,
                                displayedMonth: &displayed)
-            XCTAssertTrue(chip.waitForExistence(timeout: 10),
+            let prevDayCell = dayCellElement(
+                on: cal.date(byAdding: .day, value: -1, to: first1)!)
+            _ = prevDayCell.waitForExistence(timeout: 5)
+            XCTAssertTrue(prevDayCell.label.contains("ドッグウィズ")
+                          || firstCell.label.contains("ドッグウィズ"),
                           "月表示に定例のチップが出ませんでした")
             navigateCalendar(toMonthContaining: first1, displayedMonth: &displayed)
         }
@@ -1303,11 +1315,7 @@ final class WanMapFlowTests: XCTestCase {
     /// シードの今日は4件（チップ2件＋残り2件）で固定してある。
     func test18_todayCellShowsOverflowCount() throws {
         launchAndSettleOnCalendar()
-        let comps = Calendar.current.dateComponents([.year, .month, .day], from: Date())
-        let identifier = String(format: "calendarDayCell-%04d-%02d-%02d",
-                                comps.year ?? 0, comps.month ?? 0, comps.day ?? 0)
-        let cell = app.otherElements[identifier].exists
-            ? app.otherElements[identifier] : app.buttons[identifier]
+        let cell = dayCellElement(on: Date())
         XCTAssertTrue(cell.waitForExistence(timeout: 10),
                       "今日のセルが見つかりませんでした")
         // セルの読み上げラベルに「予定4件」と「ほか2件」が入っていること
@@ -1341,12 +1349,21 @@ final class WanMapFlowTests: XCTestCase {
     /// セルは日セル専用識別子（calendarDayCell-yyyy-MM-dd）で掴む
     /// （round2 P0-2／P0-4で肉球が SF Symbol 化し、チップから場所名が
     /// 無くなったため、旧来の 🐾／場所名チップ経由は使わない）。
-    private func openTodayDayPlans() {
-        let comps = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+    /// 日セルを識別子で掴む共通ヘルパー（openDayPlans と同じ型：
+    /// Gregorian固定＋descendants(.any)。Calendar.current は和暦等で年が
+    /// ずれ、要素種別を .exists の即時分岐で選ぶと誤った種別を掴むため
+    /// 使わない。CI run 175 の大量失敗で確定）
+    private func dayCellElement(on date: Date) -> XCUIElement {
+        let gregorian = Calendar(identifier: .gregorian)
+        let c = gregorian.dateComponents([.year, .month, .day], from: date)
         let identifier = String(format: "calendarDayCell-%04d-%02d-%02d",
-                                comps.year ?? 0, comps.month ?? 0, comps.day ?? 0)
-        let cell = app.otherElements[identifier].exists
-            ? app.otherElements[identifier] : app.buttons[identifier]
+                                c.year ?? 0, c.month ?? 0, c.day ?? 0)
+        return app.descendants(matching: .any)
+            .matching(identifier: identifier).firstMatch
+    }
+
+    private func openTodayDayPlans() {
+        let cell = dayCellElement(on: Date())
         XCTAssertTrue(cell.waitForExistence(timeout: 10),
                       "今日のセルが見つかりませんでした")
         cell.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()

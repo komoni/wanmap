@@ -64,8 +64,11 @@ final class MapViewportTests: XCTestCase {
     // MARK: - round2 P0-3（現在地が無い時のフォールバック範囲）
 
     func testフォールバック範囲は日本全体にならず最寄り施設を含む() {
-        // 基準点（日本の中心付近）から見て近い施設と遠い施設を混ぜる
-        let facilities = [coord(36.6, 138.1), coord(36.7, 138.2), coord(43.0, 141.0)]
+        // 基準点（日本の中心付近）から見て近い施設を「最寄り5件」の枠いっぱいに
+        // 用意し、それより遠い施設は枠に入らないことを見る（近い施設が枠未満しか
+        // 無いと遠方も最寄りに入ってしまう。CI run 175 の失敗で確定）
+        var facilities = (0..<5).map { coord(36.6 + Double($0) * 0.05, 138.1 + Double($0) * 0.05) }
+        facilities.append(coord(43.0, 141.0))
         let region = MapViewport.fallbackRegion(facilityCoordinates: facilities)
         XCTAssertLessThan(region.span.latitudeDelta, 2.5)
         XCTAssertTrue(MapViewport.region(region, contains: coord(36.6, 138.1)))

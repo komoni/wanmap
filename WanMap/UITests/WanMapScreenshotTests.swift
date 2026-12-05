@@ -235,14 +235,16 @@ final class WanMapScreenshotTests: XCTestCase {
         settingsButton.tap()
         XCTAssertTrue(app.navigationBars["設定"].waitForExistence(timeout: 15),
                       "設定画面が開きませんでした")
-        // 「自分の犬」セクションの犬種の行が見えるまで少しスクロールする
+        // 「自分の犬」セクションの犬種の行がタップできる位置までスクロールする
+        // （exists だけでは画面外の行を掴んでタップが空振りする。事例23）
         let breedLink = app.buttons["breedPickerLink"]
         var attempts = 0
-        while !breedLink.exists && attempts < 4 {
+        while !(breedLink.exists && breedLink.isHittable) && attempts < 8 {
             app.swipeUp()
             attempts += 1
         }
-        XCTAssertTrue(breedLink.exists, "「自分の犬」の犬種の行が見つかりませんでした")
+        XCTAssertTrue(breedLink.exists && breedLink.isHittable,
+                      "「自分の犬」の犬種の行が見つかりませんでした")
         attachScreenshot("breed-settings")
     }
 
@@ -257,11 +259,11 @@ final class WanMapScreenshotTests: XCTestCase {
                       "設定画面が開きませんでした")
         let breedLink = app.buttons["breedPickerLink"]
         var attempts = 0
-        while !breedLink.exists && attempts < 4 {
+        while !(breedLink.exists && breedLink.isHittable) && attempts < 8 {
             app.swipeUp()
             attempts += 1
         }
-        XCTAssertTrue(breedLink.waitForExistence(timeout: 10),
+        XCTAssertTrue(breedLink.exists && breedLink.isHittable,
                       "「自分の犬」の犬種の行が見つかりませんでした")
         breedLink.tap()
         XCTAssertTrue(app.navigationBars["犬種を選ぶ"].waitForExistence(timeout: 15),
