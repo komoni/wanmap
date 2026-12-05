@@ -92,6 +92,12 @@ final class AppearanceStoreTests: XCTestCase {
         XCTAssertEqual(AppearanceStore.DecorationStyle.waveOnly.footerHeight, 26)
     }
 
+    func testDecoration_絵柄は既定が穏やかな顔で大きめが恐竜ハスキー() {
+        XCTAssertEqual(AppearanceStore.DecorationStyle.compact.imageResourceName, "husky-calm-face")
+        XCTAssertEqual(AppearanceStore.DecorationStyle.large.imageResourceName, "husky-dino-peek")
+        XCTAssertNil(AppearanceStore.DecorationStyle.waveOnly.imageResourceName)
+    }
+
     func testDecoration_選ぶと即保存され起動引数でも強制できる() {
         let store = AppearanceStore(defaults: defaults)
         store.decorationStyle = .large

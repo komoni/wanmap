@@ -45,23 +45,33 @@ final class AppearanceStore {
         }
     }
 
-    /// カレンダー下部の飾り（恐竜ハスキー）の出し方。
-    /// round2 P0-5 の残件対応：既定は小さめ（フッター56pt）に抑え、
-    /// 今の大きい表示も設定で選べる形を残す。顔だけ・穏やかな表情の
-    /// 新規絵柄差分は未制作（残件として統合リストに記録）
+    /// カレンダー下部の飾り（ハスキー）の出し方。
+    /// round2 P0-5：既定は顔だけ・穏やかな表情の新規絵柄差分
+    /// （husky-calm-face。犬種アイコンと同じ系統で生成し、くろ検品で
+    /// 合格済み）をフッター56ptに抑えて出し、従来の恐竜ハスキーの
+    /// 大きい表示も設定で選べる形を残す。
     enum DecorationStyle: String, CaseIterable {
-        /// 既定：フッター56ptに抑えた表示
+        /// 既定：穏やかな顔の差分をフッター56ptに抑えた表示
         case compact
-        /// 従来の大きめ表示（フッター64pt）
+        /// 従来の恐竜ハスキーの大きめ表示（フッター64pt）
         case large
         /// 波帯だけ（犬は出さない）
         case waveOnly
 
         var displayName: String {
             switch self {
-            case .compact: return "小さめ"
-            case .large: return "大きめ"
+            case .compact: return "穏やかな顔"
+            case .large: return "恐竜ハスキー（大きめ）"
             case .waveOnly: return "波だけ"
+            }
+        }
+
+        /// フッターに出す犬の画像リソース名（波だけの時は nil）
+        var imageResourceName: String? {
+            switch self {
+            case .compact: return "husky-calm-face"
+            case .large: return "husky-dino-peek"
+            case .waveOnly: return nil
             }
         }
 

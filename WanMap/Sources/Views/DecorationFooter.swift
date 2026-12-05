@@ -7,7 +7,8 @@ import UIKit
 /// - 装飾はグリッドの上に重ねず、レイアウト内のフッターとして下に置く。
 ///   予定セルを潰さないことが最優先で、まずセルの最小高さを確保し、
 ///   余った高さ（スラック）だけを装飾に回す。
-/// - 主役は下部の「ギンガム波帯＋恐竜ハスキー」の融合シーン。
+/// - 主役は下部の「ギンガム波帯＋ハスキー」の融合シーン（既定の犬は
+///   顔だけ・穏やかな表情の差分。設定で従来の恐竜ハスキーも選べる）。
 ///   上部の装飾（バナーのテープ・四隅の肉球など）は本人が不要と判断したため入れない。
 /// - スラック量で3段階に縮退する：犬＋波（full）／波だけ（waveOnly）／なし（none）。
 /// - フッターが無い画面（年表示・小さい画面・大きな文字）でもグリッドは壊れず、
@@ -80,6 +81,9 @@ struct MonthDecorationLayout: Equatable {
 struct DecorationFooterView: View {
     let stage: MonthDecorationLayout.Stage
     let height: CGFloat
+    /// 出す犬の画像リソース名（既定は恐竜ハスキー。CalendarView が
+    /// 飾りの設定に応じて差し替える。round2 P0-5）
+    var imageResourceName: String = "husky-dino-peek"
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// まばたき中か（タップで一瞬だけ true になる）
@@ -88,18 +92,26 @@ struct DecorationFooterView: View {
     /// 波帯の高さ（フッター下端に敷く）
     private static let waveBandHeight: CGFloat = 26
 
-    /// 恐竜ハスキー。本人が選んだコミカルな画像を切り抜いた透過PNG。
-    /// ヘッダーの顔と同じくプレーンなファイルリソース経由で読み込む
-    /// （同梱の回帰ガードは DinoPeekResourceTests）。
+    /// フッターに出す犬の画像。プレーンなファイルリソース経由で読み込む
+    /// （同梱の回帰ガードは DinoPeekResourceTests／CalmFaceResourceTests）。
     /// 読み込めない場合は犬なしで波だけ出す（別画像での誤魔化しはしない）。
-    private static let dinoImage: UIImage? = {
-        guard let url = Bundle.main.url(forResource: "husky-dino-peek", withExtension: "png") else { return nil }
-        return UIImage(contentsOfFile: url.path)
-    }()
+    private static var imageCache: [String: UIImage] = [:]
+
+    private var dogImage: UIImage? {
+        if let cached = Self.imageCache[imageResourceName] { return cached }
+        guard let url = Bundle.main.url(forResource: imageResourceName, withExtension: "png"),
+              let image = UIImage(contentsOfFile: url.path) else { return nil }
+        Self.imageCache[imageResourceName] = image
+        return image
+    }
+
+    /// まばたきのまぶた位置は恐竜ハスキー原画の目の実測値に合わせた
+    /// 専用の仕掛けのため、恐竜ハスキーの時だけ有効にする
+    private var blinkEnabled: Bool { imageResourceName == "husky-dino-peek" }
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            if stage == .full, let dino = Self.dinoImage {
+            if stage == .full, let dino = dogImage {
                 // 犬はフッター高さより少し大きく置き、下部を波帯に隠して融合させる
                 HStack {
                     Spacer()
@@ -111,15 +123,17 @@ struct DecorationFooterView: View {
                             // タップでまばたき（実機フィードバック第2ラウンド、2026-11-14）。
                             // まぶたは原画の目の位置に合わせた楕円を一瞬だけ被せる
                             .overlay {
-                                GeometryReader { geo in
-                                    ZStack {
-                                        eyelid(in: geo.size, cx: 0.297, cy: 0.418)
-                                        eyelid(in: geo.size, cx: 0.442, cy: 0.395)
+                                if blinkEnabled {
+                                    GeometryReader { geo in
+                                        ZStack {
+                                            eyelid(in: geo.size, cx: 0.297, cy: 0.418)
+                                            eyelid(in: geo.size, cx: 0.442, cy: 0.395)
+                                        }
+                                        .opacity(blinking ? 1 : 0)
                                     }
-                                    .opacity(blinking ? 1 : 0)
                                 }
                             }
-                            .onTapGesture { blink() }
+                            .onTapGesture { if blinkEnabled { blink() } }
                         // モックにあった小さなハートとキラキラ（犬の頭の近くにだけ）
                         Image(systemName: "heart.fill")
                             .font(.system(size: 13))
