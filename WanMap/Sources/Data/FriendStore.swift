@@ -9,8 +9,9 @@ import Observation
 /// - 自分の AppUser は端末内に1件だけ保持する。
 /// - 友達関係と申請状態は端末内のJSONファイル（Documents/friends.json）に保存する。
 ///   実通信はまだ無い：検索・申請・承認はすべて端末内のモック動作で、
-///   申請は送ると自動承認される。仮想ユーザー「ムギ」からの受信申請が1件、
-///   初期モックとして届いている。
+///   申請は送ると自動承認される。仮想ユーザー「ムギ」からの受信申請は
+///   DEBUG ビルドの初期モックだけ（P0-4、2026-12-05）。リリース版では
+///   モック申請を作らず、初期の友達関係は空にする。
 /// - 「見せない」（hideFromMe）は「この人には自分の位置・存在を見せない」リスト。
 ///   実データはこの relations の1か所だけで、友達画面と設定画面は同じデータを触る。
 /// - 共有範囲の原則：位置・予定が見えるのは「アプリ内友達 ∩ アプリ利用者 ∩
@@ -106,9 +107,27 @@ final class FriendStore {
                 breedId: "chihuahua", dogColorId: "black-tan"),
     ]
 
-    /// 初期モック：ムギからの受信申請が1件届いている
-    private static var seedRelations: [FriendRelation] {
+    /// 初期の友達関係。ムギからの受信申請は DEBUG ビルド（プレビュー・
+    /// UIフローテスト）だけのモックで、リリース版では作らない（P0-4）。
+    static var seedRelations: [FriendRelation] {
+        #if DEBUG
         [FriendRelation(user: mockDirectory[0], state: .incoming, hideFromMe: false)]
+        #else
+        []
+        #endif
+    }
+
+    /// 保存済みの関係から、モックの仮想ユーザーからの受信申請を取り除く。
+    /// リリース版の読み込み時に使い、旧バージョンで端末に保存された
+    /// モック申請がリリース版の画面に出ないようにする（P0-4）。
+    /// 承認済みの友達関係は利用者の操作の結果なので対象にしない。
+    static func removingMockIncomingRequests(
+        from relations: [FriendRelation]
+    ) -> [FriendRelation] {
+        let mockIds = Set(mockDirectory.map(\.internalId))
+        return relations.filter {
+            !($0.state == .incoming && mockIds.contains($0.user.internalId))
+        }
     }
 
     private static func makeSelf() -> AppUser {
@@ -248,7 +267,8 @@ final class FriendStore {
 
     // MARK: - リセット
 
-    /// 自分のIDを作り直し、友達関係を初期モック（ムギからの申請1件）に戻す
+    /// 自分のIDを作り直し、友達関係を初期状態に戻す
+    /// （DEBUG ではムギからの申請1件、リリース版では空）
     func resetAll() {
         me = Self.makeSelf()
         relations = Self.seedRelations
@@ -276,7 +296,11 @@ final class FriendStore {
               let decoded = try? JSONDecoder().decode(PersistedState.self, from: data)
         else { return false }
         me = decoded.me
+        #if DEBUG
         relations = decoded.relations
+        #else
+        relations = Self.removingMockIncomingRequests(from: decoded.relations)
+        #endif
         return true
     }
 

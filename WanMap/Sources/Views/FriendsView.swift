@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 import UIKit
 
@@ -48,8 +49,13 @@ struct FriendsView: View {
     var body: some View {
         NavigationStack {
             List {
+                if !authService.isSignedIn {
+                    signInSection
+                }
                 myIdSection
-                searchSection
+                if authService.isSignedIn {
+                    searchSection
+                }
                 if !friendStore.incomingRequests.isEmpty {
                     incomingSection
                 }
@@ -60,7 +66,7 @@ struct FriendsView: View {
                 Section {
                     Text(serverMode
                          ? "友達機能はサーバーと連携しています。申請や承認は実際に相手へ届きます。位置と予定の共有は次の段階で有効になります。"
-                         : "友達機能はまだモックです。申請や承認はこの端末の中だけで処理され、実際に相手へは届きません。設定のアカウントからサインインすると、実際の友達とつながれます。位置と予定が見えるのは、友達のうち共有に同意した相手だけです（全員には見えません）。")
+                         : "友達とつながるにはサインインが必要です。サインインしなくても、地図と予定はこの端末で使えます。位置と予定が見えるのは、友達のうち共有に同意した相手だけです（全員には見えません）。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -96,6 +102,35 @@ struct FriendsView: View {
         Task {
             try? await Task.sleep(for: .seconds(2))
             copiedMyId = false
+        }
+    }
+
+    /// 未サインイン時の案内（P0-4）。友達シートの上部に置き、その場で
+    /// サインインできる導線にする（設定画面まで戻らせない）。
+    private var signInSection: some View {
+        Section {
+            Text("友達とつながるにはサインインが必要です")
+                .font(.headline)
+            SignInWithAppleButton(.signIn) { request in
+                authService.configureAppleRequest(request)
+            } onCompletion: { result in
+                Task { await authService.completeAppleSignIn(result) }
+            }
+            .signInWithAppleButtonStyle(.black)
+            .frame(height: 44)
+            if authService.isBusy {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("サインイン中…")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if let message = authService.errorMessage {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
         }
     }
 
@@ -272,7 +307,7 @@ struct FriendsView: View {
                     Spacer()
                     Button("申請") {
                         friendStore.sendRequest(to: user)
-                        message = "\(friendDisplayName(user)) さんと友達になりました（モック：自動承認）"
+                        message = "\(friendDisplayName(user)) さんと友達になりました"
                         searchText = ""
                     }
                     .buttonStyle(.bordered)
@@ -492,6 +527,7 @@ struct QRAddView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                #if DEBUG
                 Section("仮想の相手（動作確認用）") {
                     ForEach(FriendStore.mockDirectory) { user in
                         Button { code = user.publicId } label: {
@@ -506,8 +542,9 @@ struct QRAddView: View {
                         }
                     }
                 }
+                #endif
                 Section {
-                    Text("カメラでのQR読み取りはこのモック版には入っていません。コード入力で追加できます（実カメラ対応はアプリ版のカメラ環境が整ってから）。")
+                    Text("カメラでのQR読み取りはまだ使えません。コード入力で追加できます。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
