@@ -87,6 +87,10 @@ struct DogMapView: View {
 
     // 施設検索
     @State private var searchText = ""
+    /// 候補を選んだ後は候補リストだけ閉じ、検索文字は保持する
+    /// （round2 P1-12：施設から予定を作って戻っても検索結果と
+    /// 選んだ日付を保持する）。文字が変わったら再び候補を出す
+    @State private var searchResultsHidden = false
     @FocusState private var searchFocused: Bool
 
     // 予定アイコンの「指から逃げる」オフセット（plan.id → 画面上のずらし量）。
@@ -237,6 +241,24 @@ struct DogMapView: View {
                 MapReader { proxy in
                     mapView(proxy: proxy)
                 }
+                // クラスターの数字の意味（施設数）を地図上に短く添える
+                // （round2 P1-3 の凡例）
+                VStack {
+                    HStack {
+                        Text("丸の数字は施設数")
+                            .font(.caption2)
+                            .foregroundStyle(WanStyle.cocoa)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(WanStyle.card.opacity(0.9), in: Capsule())
+                        Spacer()
+                    }
+                    Spacer()
+                }
+                .padding(.top, 6)
+                .padding(.leading, 6)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
                 if !isPlacingUserPlace {
                     // 地点登録中は隠す。レールは下から積み上がるため、人数が多いと
                     // 上端が右上の確定バーに届いて重なる（ちゃぴ検品の指摘、2026-11-21）
@@ -283,7 +305,7 @@ struct DogMapView: View {
                             searchFocused = false
                         }
                 }
-                if !searchResults.isEmpty && !isPlacingUserPlace {
+                if !searchResults.isEmpty && !searchResultsHidden && !isPlacingUserPlace {
                     searchResultsList
                 }
                 if let statusMessage {
@@ -319,6 +341,10 @@ struct DogMapView: View {
                     })
         }
         .background(WanStyle.canvas)
+        .onChange(of: searchText) { _, _ in
+            // 検索文字が変わったら候補リストを再び出す（round2 P1-12）
+            searchResultsHidden = false
+        }
         .onChange(of: anySheetPresented) { _, presented in
             // シートを開く時は検索のフォーカスを外しておく。フォーカスを
             // 持ったままシートを閉じると検索欄へフォーカスが戻って
@@ -494,21 +520,20 @@ struct DogMapView: View {
         } label: {
             ZStack {
                 Circle()
-                    // 白っぽい上側からキャラメルへ落ちる放射グラデーション＋影で、丸の立体感を出す（2026-11-10 本人の指示）
-                    .fill(RadialGradient(
-                        colors: [Color(hex: 0xFFF6E3), Color(hex: 0xF3D09A), Color(hex: 0xE2B678)],
-                        center: UnitPoint(x: 0.35, y: 0.3), startRadius: 2, endRadius: 24))
+                    // 立体の玉の質感はやめ、平面の円にする（round2 P1-3：
+                    // 犬アイコンと重なっても数字が前面で読めるように。
+                    // 地はクリーム、縁はコーラル2pt、数字は濃色セミボールド）
+                    .fill(WanStyle.card)
                     .frame(width: 34, height: 34)
-                    .overlay(Circle().stroke(Color.white.opacity(0.9), lineWidth: 1.5))
+                    .overlay(Circle().stroke(WanStyle.coral, lineWidth: 2))
                     .shadow(color: WanStyle.cocoa.opacity(0.28), radius: 2, x: 0, y: 1)
                 Text("\(cluster.count)")
-                    .font(.caption)
-                    .bold()
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(WanStyle.cocoa)
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(cluster.count)件")
+        .accessibilityLabel("\(cluster.count)件の施設")
         .opacity(fadingClusterIDs.contains(cluster.id) ? 0 : 1)
         .animation(.linear(duration: 0.1), value: fadingClusterIDs.contains(cluster.id))
     }
@@ -660,13 +685,24 @@ struct DogMapView: View {
                 // 地点登録モードに入る（中心ピンで地点を決める。カメラは動かさない）
                 isPlacingUserPlace = true
             } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 26))
-                    .foregroundStyle(WanStyle.coral)
+                // 「＋」だけでは対象が分からないため文字を添える
+                // （round2 P1-1。カレンダー側の予定追加とラベルで区別する）
+                HStack(spacing: 3) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 20))
+                    Text("場所を追加")
+                        .font(.caption.weight(.semibold))
+                }
+                .foregroundStyle(WanStyle.coral)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(WanStyle.card, in: Capsule())
+                .overlay(Capsule().stroke(WanStyle.coral.opacity(0.5), lineWidth: 1))
             }
             .buttonStyle(WanPressButtonStyle())
             .wanTapTarget()
             .accessibilityIdentifier("mapAddPlaceButton")
+            .accessibilityLabel("場所を追加")
 
             Button { showFriends = true } label: {
                 Image(systemName: "person.2")
@@ -676,6 +712,7 @@ struct DogMapView: View {
             .buttonStyle(WanPressButtonStyle())
             .wanTapTarget()
             .accessibilityIdentifier("mapFriendsButton")
+            .accessibilityLabel("友達")
 
             Button { showSettings = true } label: {
                 Image(systemName: "gearshape")
@@ -685,6 +722,7 @@ struct DogMapView: View {
             .buttonStyle(WanPressButtonStyle())
             .wanTapTarget()
             .accessibilityIdentifier("mapSettingsButton")
+            .accessibilityLabel("設定")
         }
         .frame(height: 44)
         .padding(.horizontal, 8)
@@ -729,7 +767,12 @@ struct DogMapView: View {
             Text(planStore.ownPresence == nil
                  ? PresenceVisibility.preActivationText(isSignedIn: authService.isSignedIn)
                  : PresenceVisibility.activeText(isSignedIn: authService.isSignedIn))
-                .font(.caption2)
+                // 括弧の途中で折り返さないよう、ボタンと同じ幅で1行に
+                // 収める（round2 P1-11）
+                .font(.system(size: 13))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity)
                 .foregroundStyle(WanStyle.cocoa)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 2)
@@ -1044,7 +1087,10 @@ struct DogMapView: View {
     private var searchBar: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField("施設名で検索", text: $searchText)
+            TextField(text: $searchText, prompt: Text("施設名で検索")
+                .foregroundStyle(Color(hex: 0x8A8788))) {
+                Text("施設名で検索")
+            }
                 .focused($searchFocused)
                 .submitLabel(.search)
             if !searchText.isEmpty {
@@ -1055,11 +1101,18 @@ struct DogMapView: View {
                 }
             }
         }
-        // 施設名検索は本人の指示で従来の1.5倍サイズ（2026-11-14）
-        .font(.system(size: 22))
+        // 全幅の灰色の帯はやめ、地図の上に浮く角丸カプセルにする
+        // （round2 P1-9：高さ44pt・白・弱い影、文字は17pt。
+        // 従来は本人の指示で1.5倍サイズ（2026-11-14）だったが、
+        // round2 レビューの指定を優先する。地図自体の左右余白は
+        // カーテン方式のタブ切替のための本人の決定があるため維持する）
+        .font(.system(size: 17))
         .padding(.horizontal, 14)
-        .frame(height: 52)
-        .background(WanStyle.lavender.opacity(0.4))
+        .frame(height: 44)
+        .background(WanStyle.card, in: Capsule())
+        .shadow(color: WanStyle.cocoa.opacity(0.18), radius: 3, x: 0, y: 1)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
     }
 
     /// 候補リスト（地図の上端に重ねる）。タップしてもシートは開かず、地点へ飛ぶだけ。
@@ -1069,7 +1122,9 @@ struct DogMapView: View {
                 ForEach(searchResults) { hit in
                     Button {
                         fly(to: hit.coordinate)
-                        searchText = ""
+                        // 検索文字と選んだ日付は保持し、候補リストだけ
+                        // 閉じる（round2 P1-12）
+                        searchResultsHidden = true
                         searchFocused = false
                     } label: {
                         HStack {
@@ -1102,17 +1157,23 @@ struct DogMapView: View {
     /// 日付ボタン（横スクロール）＋年ボタン。地図の下（フロー内）に置くのでドラッグの邪魔にならない。
     private var dateStrip: some View {
         HStack(spacing: 4) {
-            Button {
-                showYearSheet = true
-            } label: {
+            // 「2026年」は日付チップと役割が違うためチップから外し、
+            // 小さな文字ラベル＋「日付を選ぶ」アイコンにする（round2 P1-10）
+            HStack(spacing: 2) {
                 Text(String(Calendar.current.component(.year, from: selectedDate)) + "年")
-                    .font(.caption).bold()
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
-                    .background(WanStyle.lavender.opacity(0.4))
-                    .clipShape(Capsule())
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                Button {
+                    showYearSheet = true
+                } label: {
+                    Image(systemName: "calendar")
+                        .font(.system(size: 15))
+                        .foregroundStyle(WanStyle.coral)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("日付を選ぶ")
+                .accessibilityIdentifier("mapYearButton")
             }
-            .buttonStyle(.plain)
 
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -1164,24 +1225,28 @@ struct DogMapView: View {
         return Button {
             selectedDate = cal.startOfDay(for: day)
         } label: {
-            VStack(spacing: 1) {
-                Text(dayLabel(day, weekday: weekday))
-                    .font(.caption)
-                    .bold(selected)
-                    .foregroundStyle(selected ? Color.white
-                                     : weekday == 1 ? WanStyle.coral
-                                     : weekday == 7 ? WanStyle.saturday
-                                     : Color.primary)
-                if cal.isDateInToday(day) {
-                    Circle()
-                        .fill(selected ? Color.white : WanStyle.coral)
-                        .frame(width: 4, height: 4)
-                }
-            }
+            // 高さは時間帯チップと揃えて36pt（round2 P1-10）。
+            // 「今日」の点はチップの中に入れず、選択中は出さない
+            // （点のために文字が上にずれる問題への対処）
+            Text(dayLabel(day, weekday: weekday))
+                .font(.caption)
+                .bold(selected)
+                .foregroundStyle(selected ? Color.white
+                                 : weekday == 1 ? WanStyle.coral
+                                 : weekday == 7 ? WanStyle.saturday
+                                 : Color.primary)
             .padding(.horizontal, 8)
-            .padding(.vertical, 5)
+            .frame(height: 36)
             .background(selected ? WanStyle.coral : WanStyle.lavender.opacity(0.4))
             .clipShape(Capsule())
+            .overlay(alignment: .bottom) {
+                if cal.isDateInToday(day) && !selected {
+                    Circle()
+                        .fill(WanStyle.coral)
+                        .frame(width: 4, height: 4)
+                        .offset(y: 6)
+                }
+            }
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(mapDayIdentifier(day))
@@ -1226,7 +1291,8 @@ struct DogMapView: View {
                         .font(.caption)
                         .bold(selectedBand == band)
                         .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
+                        // 日付チップと高さを36ptに揃える（round2 P1-10）
+                        .frame(height: 36)
                         .background(selectedBand == band ? WanStyle.coral : WanStyle.lavender.opacity(0.4))
                         .foregroundStyle(selectedBand == band ? Color.white : Color.primary)
                         .clipShape(Capsule())
@@ -1283,6 +1349,14 @@ struct DogMapView: View {
     private var friendRail: some View {
         VStack {
             Spacer()
+            // 列の意味が初見で分かるよう短い見出しを置く（round2 P1-2）
+            Text("今いる犬")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(WanStyle.cocoa)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(WanStyle.card.opacity(0.9), in: Capsule())
+                .accessibilityHidden(true)
             VStack(spacing: 8) {
                 ForEach(mapPeople) { person in
                     Button {
@@ -1296,9 +1370,7 @@ struct DogMapView: View {
                                     .scaledToFill()
                                     .frame(width: 28, height: 28)
                                     .clipShape(Circle())
-                                    .overlay(Circle().stroke(
-                                        person.hasPresence ? WanStyle.coral : Color.white,
-                                        lineWidth: 1.5))
+                                    .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
                                     .shadow(radius: 1)
                             } else if let iconAsset = person.iconAsset {
                                 // 犬種アイコンモード：犬の顔を丸く出す。
@@ -1308,9 +1380,7 @@ struct DogMapView: View {
                                     .scaledToFill()
                                     .frame(width: 28, height: 28)
                                     .clipShape(Circle())
-                                    .overlay(Circle().stroke(
-                                        person.hasPresence ? WanStyle.coral : Color.white,
-                                        lineWidth: 1.5))
+                                    .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
                                     .shadow(radius: 1)
                             } else {
                                 Circle()
@@ -1322,6 +1392,19 @@ struct DogMapView: View {
                                     .font(.caption2).bold()
                                     // ラベンダー地は薄いので文字はココア（白では読めない）
                                     .foregroundStyle(person.hasPresence ? Color.white : WanStyle.cocoa)
+                            }
+                        }
+                        // 「今ここ」中は縁の色でなく右下の肉球バッジで示す
+                        // （round2 P1-2：縁は白＋影に統一し、意味の違いは
+                        // バッジで表す）
+                        .overlay(alignment: .bottomTrailing) {
+                            if person.hasPresence {
+                                Image(systemName: "pawprint.fill")
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(Color.white)
+                                    .padding(3)
+                                    .background(WanStyle.coral, in: Circle())
+                                    .overlay(Circle().stroke(Color.white, lineWidth: 1))
                             }
                         }
                     }
@@ -1368,7 +1451,9 @@ struct DogMapView: View {
         } label: {
             ZStack {
                 Circle()
-                    .fill(.thinMaterial)
+                    // 水色の半透明は色の系統が違うため、白（不透明度0.95）
+                    // ＋コーラルのアイコンに揃える（round2 P1-11）
+                    .fill(Color.white.opacity(0.95))
                     .shadow(color: WanStyle.cocoa.opacity(0.25), radius: 2, x: 0, y: 1)
                 ZStack {
                     Text("北")
@@ -1416,7 +1501,7 @@ struct DogMapView: View {
         } label: {
             ZStack {
                 Circle()
-                    .fill(.thinMaterial)
+                    .fill(Color.white.opacity(0.95))
                     .shadow(color: WanStyle.cocoa.opacity(0.25), radius: 2, x: 0, y: 1)
                 Image(systemName: "dot.scope")
                     .font(.system(size: 20))

@@ -82,6 +82,25 @@ final class AppearanceStoreTests: XCTestCase {
         XCTAssertEqual(invalid.buttonVariant, .coral)
     }
 
+    // MARK: - round2 P0-5残件（飾りの出し方）
+
+    func testDecoration_既定は小さめでフッター56pt() {
+        let store = AppearanceStore(defaults: defaults)
+        XCTAssertEqual(store.decorationStyle, .compact)
+        XCTAssertEqual(store.decorationStyle.footerHeight, 56)
+        XCTAssertEqual(AppearanceStore.DecorationStyle.large.footerHeight, 64)
+        XCTAssertEqual(AppearanceStore.DecorationStyle.waveOnly.footerHeight, 26)
+    }
+
+    func testDecoration_選ぶと即保存され起動引数でも強制できる() {
+        let store = AppearanceStore(defaults: defaults)
+        store.decorationStyle = .large
+        XCTAssertEqual(defaults.string(forKey: "wanmap.appearance.decorationStyle"), "large")
+        let forced = AppearanceStore(defaults: defaults,
+                                     launchArguments: ["-wmDecoration", "waveOnly"])
+        XCTAssertEqual(forced.decorationStyle, .waveOnly)
+    }
+
     // MARK: - ヘルパー
 
     private func assertColor(_ color: Color, hex: UInt32, file: StaticString = #filePath, line: UInt = #line) {

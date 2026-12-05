@@ -1231,17 +1231,24 @@ final class WanMapFlowTests: XCTestCase {
                       "未サインインの案内が出ていませんでした")
     }
 
-    /// フロー16：設定からアカウント削除を開くと、未サインインでは
-    /// サインインの案内が出る（単位2-7。削除にはサインインが要る）
+    /// フロー16：未サインインでは「アカウントを削除」が押せる見た目で
+    /// 出ていないこと（round2 P1-4。従来は開くとサインイン案内が出る
+    /// 導線だったが、未サインイン時は無効化した行＋理由表示に変えた）
     func test16_accountDeletionShowsSignInNotice() throws {
         launchAndSettleOnCalendar()
         openSettings()
-        tapSettingsButton("アカウントを削除")
-        XCTAssertTrue(app.navigationBars["アカウントを削除"].waitForExistence(timeout: 15),
-                      "アカウント削除の画面が開きませんでした")
-        let notice = app.staticTexts["deletionSignInNotice"]
-        XCTAssertTrue(notice.waitForExistence(timeout: 10),
-                      "未サインインの案内が出ていませんでした")
+        let deleteRow = app.buttons["deleteAccountRow"]
+        var swipes = 0
+        while !(deleteRow.exists && deleteRow.isHittable) && swipes < 8 {
+            app.swipeUp()
+            swipes += 1
+        }
+        XCTAssertTrue(deleteRow.waitForExistence(timeout: 10),
+                      "「アカウントを削除」の項目が見つかりませんでした")
+        XCTAssertFalse(deleteRow.isEnabled,
+                       "未サインインでは「アカウントを削除」が押せてはいけません")
+        XCTAssertTrue(app.staticTexts["サインインすると表示されます"].exists,
+                      "未サインイン時の理由表示が出ていませんでした")
     }
 
     // MARK: - フロー17：写真チップの設定（2026-12-01）

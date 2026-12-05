@@ -274,6 +274,12 @@ struct SettingsView: View {
                             Text(layout.displayName).tag(layout)
                         }
                     }
+                    Picker("カレンダーの飾り", selection: $appearanceStore.decorationStyle) {
+                        ForEach(AppearanceStore.DecorationStyle.allCases, id: \.self) { style in
+                            Text(style.displayName).tag(style)
+                        }
+                    }
+                    .accessibilityIdentifier("decorationStylePicker")
                 } header: {
                     Text("見た目")
                 } footer: {
@@ -333,13 +339,32 @@ struct SettingsView: View {
                         }
                     }
                     .accessibilityIdentifier("blockedPeopleRow")
-                    NavigationLink {
-                        AccountDeletionView()
-                    } label: {
-                        Text("アカウントを削除")
-                            .foregroundStyle(.primary)
+                    if authService.isSignedIn {
+                        NavigationLink {
+                            AccountDeletionView()
+                        } label: {
+                            Text("アカウントを削除")
+                                .foregroundStyle(.primary)
+                        }
+                        .accessibilityIdentifier("deleteAccountRow")
+                    } else {
+                        // 未サインインでは削除は行えない。押せる見た目の
+                        // まま出さず、無効化した行として理由つきで淡く出す
+                        // （round2 P1-4）
+                        Button {
+                        } label: {
+                            HStack {
+                                Text("アカウントを削除")
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Text("サインインすると表示されます")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .disabled(true)
+                        .accessibilityIdentifier("deleteAccountRow")
                     }
-                    .accessibilityIdentifier("deleteAccountRow")
                 } header: {
                     Text("プライバシー・安全")
                 } footer: {

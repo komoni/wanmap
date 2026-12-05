@@ -120,7 +120,13 @@ struct CalendarView: View {
                             // 高さも 56〜64pt の範囲に抑える。
                             // カーテンのプレビュー中は隠す（round2 P0-8）
                             if !curtainActive {
-                                DecorationFooterView(stage: .full, height: 64)
+                                // 飾りの大きさは設定で変えられる（round2
+                                // P0-5 残件対応：既定は56ptに抑え、
+                                // 大きめ・波だけも選べる）
+                                DecorationFooterView(
+                                    stage: appearanceStore.decorationStyle == .waveOnly
+                                        ? .waveOnly : .full,
+                                    height: appearanceStore.decorationStyle.footerHeight)
                                     .background(themeStore.canvasColor)
                             }
                         }
@@ -186,6 +192,12 @@ struct CalendarView: View {
                         monthYearPicker(width: 84)
                     }
                     HStack(spacing: 8) {
+                        // 2段目の左側は飾りの空き地にせず、今日の予定の
+                        // 要約を置く（round2 P1-7）
+                        Text("今日の予定 \(todayPlanCount)件")
+                            .font(.caption)
+                            .foregroundStyle(themeStore.dayTextColor)
+                            .lineLimit(1)
                         Spacer()
                         auxButtons(compact: false)
                     }
@@ -247,8 +259,15 @@ struct CalendarView: View {
                 .shadow(color: WanStyle.cocoa.opacity(0.35), radius: 4, x: 0, y: 2)
         }
         .buttonStyle(WanPressButtonStyle())
-        .accessibilityLabel("予定を追加")
+        // 初見の主ボタンは地図の「場所を追加」とラベルで区別する
+        // （round2 P1-12）
+        .accessibilityLabel("犬とのお出かけを追加")
         .accessibilityIdentifier("calendarAddPlanButton")
+    }
+
+    /// 今日の予定件数（ヘッダー2段目の要約。round2 P1-7）
+    private var todayPlanCount: Int {
+        plansByDay[calendar.startOfDay(for: Date())]?.count ?? 0
     }
 
     /// FABで開く予定フォームの初期日：表示中の月が今月なら今日、
@@ -319,32 +338,49 @@ struct CalendarView: View {
     /// 本人の決定：入口ごと隠す。旧タブ→ヘッダーボタンと変遷した入口を外し、
     /// 補助操作は3つになる）
     private func auxButtons(compact: Bool) -> some View {
+        // round2 P1-1：ヘッダーのアイコンは3つとも線画に揃え、意味が
+        // 絵から分からない物には小さなラベルを付ける。取り込みは
+        // 書類＋虫眼鏡（doc.text.viewfinder）に寄せる（従来の
+        // doc.on.clipboard は塗りの印象が強く意味も伝わらなかった）。
+        // 1段（compact）では幅の予算がないためアイコンだけにし、
+        // 読み上げラベルで名前を担保する
         HStack(spacing: compact ? 2 : 8) {
             Button { showStoryImport = true } label: {
-                Image(systemName: "doc.on.clipboard")
-                    .font(.system(size: 25))
-                    .foregroundStyle(headerAccentColor)
+                auxButtonLabel(systemName: "doc.text.viewfinder", text: "取り込み", compact: compact)
             }
             .buttonStyle(WanPressButtonStyle())
             .modifier(HeaderTapTarget(compact: compact))
             // アイコンのみのボタンはUIテストから確実に押せるよう識別子を付ける（見た目・挙動は不変）
             .accessibilityIdentifier("calendarStoryImportButton")
+            .accessibilityLabel("取り込み")
             Button { showFriends = true } label: {
-                Image(systemName: "person.2")
-                    .font(.system(size: 25))
-                    .foregroundStyle(headerAccentColor)
+                auxButtonLabel(systemName: "person.2", text: "友達", compact: compact)
             }
             .buttonStyle(WanPressButtonStyle())
             .modifier(HeaderTapTarget(compact: compact))
             .accessibilityIdentifier("calendarFriendsButton")
+            .accessibilityLabel("友達")
             Button { showSettings = true } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 25))
-                    .foregroundStyle(headerAccentColor)
+                auxButtonLabel(systemName: "gearshape", text: "設定", compact: compact)
             }
             .buttonStyle(WanPressButtonStyle())
             .modifier(HeaderTapTarget(compact: compact))
             .accessibilityIdentifier("calendarSettingsButton")
+            .accessibilityLabel("設定")
+        }
+    }
+
+    /// ヘッダー補助操作のラベル（アイコン＋小さな文字。compact 時はアイコンのみ）
+    private func auxButtonLabel(systemName: String, text: String, compact: Bool) -> some View {
+        VStack(spacing: 1) {
+            Image(systemName: systemName)
+                .font(.system(size: compact ? 25 : 22))
+                .foregroundStyle(headerAccentColor)
+            if !compact {
+                Text(text)
+                    .font(.caption2)
+                    .foregroundStyle(headerAccentColor)
+            }
         }
     }
 
@@ -402,10 +438,10 @@ struct CalendarView: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 6) {
             ForEach(["日", "月", "火", "水", "木", "金", "土"], id: \.self) { label in
                 Text(label)
-                    .font(.caption)
-                    .foregroundStyle(label == "日" ? effectiveAccent.opacity(0.75)
-                                     : label == "土" ? themeStore.saturdayColor.opacity(0.75)
-                                     : themeStore.subTextColor)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(label == "日" ? themeStore.sundayColor
+                                     : label == "土" ? themeStore.saturdayFixedColor
+                                     : themeStore.weekdayLabelColor)
             }
         }
     }
@@ -473,6 +509,8 @@ struct CalendarView: View {
                                 // 高さ均一化そのものは崩さない＝事例16の対策を維持）
                                 RoundedRectangle(cornerRadius: WanStyle.cardRadius)
                                     .fill(themeStore.cardColor.opacity(0.45))
+                                    .overlay(RoundedRectangle(cornerRadius: WanStyle.cardRadius)
+                                        .stroke(themeStore.cellBorderColor, lineWidth: 0.5))
                                     .frame(maxWidth: .infinity)
                                     .frame(height: minRowHeight)
                             }
@@ -553,6 +591,10 @@ struct CalendarView: View {
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .top)
         .background(themeStore.cardColor)
         .clipShape(RoundedRectangle(cornerRadius: WanStyle.cardRadius))
+        // セルと地の差が小さくグリッドがぼやけるため 0.5pt の枠を付ける
+        // （round2 P1-6。影は使わない）
+        .overlay(RoundedRectangle(cornerRadius: WanStyle.cardRadius)
+            .stroke(themeStore.cellBorderColor, lineWidth: 0.5))
         // 枠全体をタップ可能範囲にする（旧 onTapGesture 時の当たり判定と揃える）
         .contentShape(RoundedRectangle(cornerRadius: WanStyle.cardRadius))
         }
@@ -699,14 +741,17 @@ struct CalendarView: View {
     }
 
     private func color(for day: Date) -> Color {
-        // 祝日は曜日に関わらず日曜と同じアクセント色にする（2026-11-14、祝日表示の追加）
+        // 曜日の色はテーマで変えず固定にする（round2 P1-5：従来は
+        // 強調色／土曜色を 0.75 倍で薄くし、実測コントラスト比が
+        // 日曜2.13／土曜2.12 と基準未満だった。クールでは日曜・土曜が
+        // どちらも青系になり区別も消えていた）
         if HolidayCalendar.isHoliday(day) {
-            return effectiveAccent.opacity(0.75)
+            return themeStore.sundayColor
         }
         switch calendar.component(.weekday, from: day) {
-        case 1: return effectiveAccent.opacity(0.75)    // 日曜＝アクセント
-        case 7: return themeStore.saturdayColor.opacity(0.75)  // 土曜＝テーマの土曜色
-        default: return themeStore.dayTextColor                // 本文＝テーマの本文色
+        case 1: return themeStore.sundayColor           // 日曜＝固定の赤系
+        case 7: return themeStore.saturdayFixedColor    // 土曜＝固定の青系
+        default: return themeStore.dayTextColor         // 本文＝テーマの本文色
         }
     }
 

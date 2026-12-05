@@ -142,6 +142,33 @@ final class ThemeStoreTests: XCTestCase {
         assertColor(store.ginghamStripeColor, hex: 0x8A7A6E)
     }
 
+    // MARK: - round2 P1-5／P1-6（曜日色の固定・セルの輪郭）
+
+    func testWeekdayColors_曜日色はテーマで変えない固定色() {
+        let store = ThemeStore(defaults: defaults)
+        // パステル：レビュー指定の値（日曜 #D9604F／土曜 #4A7FAE／見出し #757273）
+        assertColor(store.sundayColor, hex: 0xD9604F)
+        assertColor(store.saturdayFixedColor, hex: 0x4A7FAE)
+        assertColor(store.weekdayLabelColor, hex: 0x757273)
+        // クールでも同じ固定色（日曜と土曜がどちらも青系になる問題の対策）
+        store.appTheme = .cool
+        assertColor(store.sundayColor, hex: 0xD9604F)
+        assertColor(store.saturdayFixedColor, hex: 0x4A7FAE)
+        // ダークでは同じ色相のまま一段明るい版
+        store.appTheme = .dark
+        assertColor(store.sundayColor, hex: 0xE88A7D)
+        assertColor(store.saturdayFixedColor, hex: 0x8FB8DC)
+    }
+
+    func testCellBorder_セル輪郭色はテーマごとに用意される() {
+        let store = ThemeStore(defaults: defaults)
+        assertColor(store.cellBorderColor, hex: 0xF0E4D6)
+        store.appTheme = .cool
+        assertColor(store.cellBorderColor, hex: 0xD8E2EC)
+        store.appTheme = .dark
+        assertColor(store.cellBorderColor, hex: 0x57493F)
+    }
+
     // MARK: - ヘルパー
 
     private func assertColor(_ color: Color, hex: UInt32, file: StaticString = #filePath, line: UInt = #line) {

@@ -45,11 +45,43 @@ final class AppearanceStore {
         }
     }
 
+    /// カレンダー下部の飾り（恐竜ハスキー）の出し方。
+    /// round2 P0-5 の残件対応：既定は小さめ（フッター56pt）に抑え、
+    /// 今の大きい表示も設定で選べる形を残す。顔だけ・穏やかな表情の
+    /// 新規絵柄差分は未制作（残件として統合リストに記録）
+    enum DecorationStyle: String, CaseIterable {
+        /// 既定：フッター56ptに抑えた表示
+        case compact
+        /// 従来の大きめ表示（フッター64pt）
+        case large
+        /// 波帯だけ（犬は出さない）
+        case waveOnly
+
+        var displayName: String {
+            switch self {
+            case .compact: return "小さめ"
+            case .large: return "大きめ"
+            case .waveOnly: return "波だけ"
+            }
+        }
+
+        /// 装飾フッターの高さ（pt）
+        var footerHeight: CGFloat {
+            switch self {
+            case .compact: return 56
+            case .large: return 64
+            case .waveOnly: return 26
+            }
+        }
+    }
+
     static let defaultButtonVariant: ButtonVariant = .coral
     static let defaultHeaderLayout: HeaderLayout = .stacked
+    static let defaultDecorationStyle: DecorationStyle = .compact
 
     private static let buttonVariantKey = "wanmap.appearance.buttonVariant"
     private static let headerLayoutKey = "wanmap.appearance.headerLayout"
+    private static let decorationStyleKey = "wanmap.appearance.decorationStyle"
 
     private let defaults: UserDefaults
 
@@ -63,6 +95,11 @@ final class AppearanceStore {
         didSet { defaults.set(headerLayout.rawValue, forKey: Self.headerLayoutKey) }
     }
 
+    /// 選択中の飾りの出し方。変更したら即 UserDefaults に保存する
+    var decorationStyle: DecorationStyle {
+        didSet { defaults.set(decorationStyle.rawValue, forKey: Self.decorationStyleKey) }
+    }
+
     init(defaults: UserDefaults = .standard, launchArguments: [String] = []) {
         self.defaults = defaults
         let savedVariant = defaults.string(forKey: Self.buttonVariantKey)
@@ -74,6 +111,10 @@ final class AppearanceStore {
             .flatMap(ButtonVariant.init(rawValue:)) ?? savedVariant
         headerLayout = Self.argumentValue(named: "-wmHeaderLayout", in: launchArguments)
             .flatMap(HeaderLayout.init(rawValue:)) ?? savedLayout
+        let savedDecoration = defaults.string(forKey: Self.decorationStyleKey)
+            .flatMap(DecorationStyle.init(rawValue:)) ?? Self.defaultDecorationStyle
+        decorationStyle = Self.argumentValue(named: "-wmDecoration", in: launchArguments)
+            .flatMap(DecorationStyle.init(rawValue:)) ?? savedDecoration
     }
 
     /// 主ボタンの地色（案で切り替わる唯一の色。文字は常に白）

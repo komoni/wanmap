@@ -89,16 +89,24 @@ struct DayPlansView: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showNewForm = true } label: { Image(systemName: "plus") }
-                        // アイコンのみのボタンはUIテストから確実に押せるよう識別子を付ける（見た目・挙動は不変）
-                        .accessibilityIdentifier("dayPlansAddButton")
-                }
-                // 他の画面と揃えて右上に「閉じる」を置く
-                // （実機フィードバック第4ラウンド F4、2026-11-21）
+                // 右上は「閉じる」に寄せ、追加は一覧の下部に置く
+                // （round2 P1-1。従来は＋と「閉じる」が右上に詰まっていた）
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("閉じる") { dismiss() }
                 }
+            }
+            .safeAreaInset(edge: .bottom) {
+                Button {
+                    showNewForm = true
+                } label: {
+                    Text("予定を追加")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(WanPrimaryButtonStyle(fill: WanStyle.coral))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                // UIテストから確実に押せるよう識別子を付ける（見た目・挙動は不変）
+                .accessibilityIdentifier("dayPlansAddButton")
             }
             .alert("削除できませんでした", isPresented: $showDeleteFailure) {
                 Button("OK") {}

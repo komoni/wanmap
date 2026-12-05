@@ -206,6 +206,36 @@ final class ThemeStore {
         appTheme == .dark ? Color(hex: 0xF3EAE2) : WanStyle.cocoa
     }
 
+    // MARK: - round2 P1-5／P1-6（曜日色の固定とセルの輪郭）
+
+    /// 日曜・祝日の色（テーマで変えない固定色。round2 P1-5：パステル／
+    /// クールで日曜 #D9604F（セル地に対して約3.63:1）。ダークでは同じ
+    /// 赤系のまま地に合わせて一段明るくする）
+    var sundayColor: Color {
+        appTheme == .dark ? Color(hex: 0xE88A7D) : Color(hex: 0xD9604F)
+    }
+
+    /// 土曜の色（テーマで変えない固定色。round2 P1-5：クールでも日曜と
+    /// 区別できる青 #4A7FAE（約4.22:1）。ダークでは一段明るくする）
+    var saturdayFixedColor: Color {
+        appTheme == .dark ? Color(hex: 0x8FB8DC) : Color(hex: 0x4A7FAE)
+    }
+
+    /// 曜日見出し（平日）の色（round2 P1-5：#757273 で約4.52:1）
+    var weekdayLabelColor: Color {
+        appTheme == .dark ? Color(hex: 0xC9C2BB) : Color(hex: 0x757273)
+    }
+
+    /// 日セルの輪郭色（round2 P1-6：セルと地のコントラスト比が約1.05で
+    /// グリッドがぼやけるため、0.5pt の枠で輪郭を付ける）
+    var cellBorderColor: Color {
+        switch appTheme {
+        case .pastel: return Color(hex: 0xF0E4D6)
+        case .dark: return Color(hex: 0x57493F)
+        case .cool: return Color(hex: 0xD8E2EC)
+        }
+    }
+
     /// ヘッダーのギンガムの縞色。ダークではラベンダーの縞が強く出て
     /// タイトルと競合した（round2 P0-1）ため、テーマごとに落とす。
     var ginghamStripeColor: Color {

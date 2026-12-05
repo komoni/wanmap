@@ -145,6 +145,11 @@ struct RootView: View {
             // （round2 P0-1／P0-7：ダークで地が明るい灰色のまま残り、
             // 白系の文字・アイコンが読めなかった。選択中は強調色、
             // 地はテーマのタブバー地色にする）
+            // 選択中のタブ色は画面によって変えない（round2 P1-8：
+            // 外側の ZStack の tint と同じ強調色トークンを TabView
+            // 自体にも付け、どちらの画面でも選択中は同じ色にする）
+            .tint(themeStore.appTheme == .pastel
+                  ? appearanceStore.primaryColor : themeStore.accentColor)
             .toolbarBackground(themeStore.tabBarBackgroundColor, for: .tabBar)
             .toolbarBackground(.visible, for: .tabBar)
             .toolbarColorScheme(themeStore.appTheme == .dark ? .dark : .light, for: .tabBar)
