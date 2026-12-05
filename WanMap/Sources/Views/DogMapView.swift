@@ -6,6 +6,10 @@ import MapKit
 /// 地図タブ
 /// 仕様：
 /// - 初期表示は現在地優先。取れない時だけ日本全体（フォールバックは初回だけ）。
+///   現在地が取れたら、現在地＋最寄りの施設数件が入る範囲へ自動で合わせる（P0-2、2026-12-05。
+///   範囲の計算は MapViewport）。範囲内に施設が1件も無い時は、次の操作へつなぐ
+///   案内（施設名で検索／近くの施設を探す）を出し、日付・時間帯で絞った予定が
+///   ゼロの時は「この時間帯の予定なし」を別に出す。
 /// - 操作中に中心を勝手に戻さない。寄せるのは初回・現在地ボタン・友達レールタップ・検索候補タップの時だけ。
 /// - 施設マーカーは ClusterMap でクラスタリングする：引いた表示では密集地点を件数バッジに集約し、
 ///   拡大すると個別マーカーに戻る。個別マーカーはズームで切替：引いた表示は 🐶（ラン）／☕（カフェ）のみ、
@@ -197,6 +201,19 @@ struct DogMapView: View {
         return Array((places + facilities).prefix(8))
     }
 
+    /// 選択中の日付・時間帯に合う予定の件数（「今ここ」は常時表示なので数えない）。
+    /// ゼロの時は施設の空状態とは別に「予定なし」を出す（P0-2）
+    private var filteredPlanCount: Int {
+        mapPlans.filter { !$0.isPresence }.count
+    }
+
+    /// 現在の表示範囲内にある施設・自分の場所の件数（P0-2の空状態判定）
+    private var visibleFacilityCount: Int {
+        let coordinates = pinnedFacilities.compactMap(\.coordinate)
+            + userPlaceStore.places.map(\.coordinate)
+        return MapViewport.count(in: currentRegion, of: coordinates)
+    }
+
     /// この画面のシートが1つでも開いているか（検索フォーカスの解除に使う）
     private var anySheetPresented: Bool {
         showYearSheet || showFriends || showSettings || showUserPlaceForm
@@ -225,6 +242,10 @@ struct DogMapView: View {
                 }
                 if !isPlacingUserPlace && searchResults.isEmpty {
                     mapControlCluster
+                }
+                if !isPlacingUserPlace && searchResults.isEmpty && !searchFocused {
+                    // 範囲内に施設が無い時の案内と、絞り込み予定ゼロの表示（P0-2）
+                    mapNotices
                 }
                 if !isPlacingUserPlace && searchResults.isEmpty {
                     // 「今ここ」は地図内の最下部（日付の上の余白の上）に置く
@@ -405,7 +426,7 @@ struct DogMapView: View {
             // 初回表示だけ現在地へ寄せる（取れていなければ日本全体のまま。
             // 遅れて取れた場合は下の fixDate の onChange が初回だけ寄せる）
             if !didCenterInitially, let fix = location.currentFix {
-                center(on: fix.coordinate)
+                centerInitially(on: fix.coordinate)
                 didCenterInitially = true
             }
             // 許可まわりの保険（実機フィードバック「GPSが取れていない」への対応）：
@@ -423,7 +444,7 @@ struct DogMapView: View {
         .onChange(of: location.fixDate) { _, _ in
             guard let fix = location.currentFix else { return }
             if !didCenterInitially {
-                center(on: fix.coordinate)
+                centerInitially(on: fix.coordinate)
                 didCenterInitially = true
             }
             // 「今ここ」は位置情報で自動的には動かさない（フェーズQレビュー R7）。
@@ -838,6 +859,81 @@ struct DogMapView: View {
         let region = MKCoordinateRegion(center: coordinate, span: span)
         currentRegion = region
         position = .region(region)
+    }
+
+    /// 初回表示専用（P0-2）：現在地＋最寄りの施設数件が入る範囲へ合わせる。
+    /// 施設が1件も無い時だけ従来の現在地寄せに倒す。以後の再表示・現在地
+    /// ボタンでは呼ばない（操作中に中心を勝手に戻さない原則は従来どおり）。
+    private func centerInitially(on coordinate: CLLocationCoordinate2D) {
+        if let region = MapViewport.initialRegion(
+            userCoordinate: coordinate,
+            facilityCoordinates: pinnedFacilities.compactMap(\.coordinate)) {
+            currentRegion = region
+            position = .region(region)
+            requestClusterReload()
+        } else {
+            center(on: coordinate)
+        }
+    }
+
+    /// 「近くの施設を探す」（P0-2の空状態の案内から）：現在地（無ければ
+    /// 表示中心）から最寄りの施設数件が入る範囲へ寄せる
+    private func showNearbyFacilities() {
+        let origin = location.currentFix?.coordinate ?? currentRegion.center
+        guard let region = MapViewport.nearbyRegion(
+            around: origin,
+            facilityCoordinates: pinnedFacilities.compactMap(\.coordinate)) else {
+            showStatus("表示できる施設がありません")
+            return
+        }
+        currentRegion = region
+        position = .region(region)
+        requestClusterReload()
+    }
+
+    /// 地図上部の案内（P0-2）：範囲内に施設が無い時は次の操作へつなぎ、
+    /// 日付・時間帯で絞った予定がゼロの時はそれとは別に1行出す。
+    /// どちらも無い時は出さない。
+    private var mapNotices: some View {
+        VStack {
+            VStack(spacing: 6) {
+                if visibleFacilityCount == 0 {
+                    VStack(spacing: 6) {
+                        Text("この範囲に表示できる施設はありません")
+                            .font(.caption)
+                            .bold()
+                            .foregroundStyle(WanStyle.cocoa)
+                        HStack(spacing: 8) {
+                            Button("施設名で検索") {
+                                searchFocused = true
+                            }
+                            .accessibilityIdentifier("mapEmptySearchButton")
+                            Button("近くの施設を探す") {
+                                showNearbyFacilities()
+                            }
+                            .accessibilityIdentifier("mapEmptyNearbyButton")
+                        }
+                        .font(.caption)
+                        .buttonStyle(.bordered)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .background(WanStyle.card.opacity(0.92), in: RoundedRectangle(cornerRadius: 10))
+                    .shadow(color: WanStyle.cocoa.opacity(0.25), radius: 2, x: 0, y: 1)
+                }
+                if filteredPlanCount == 0 {
+                    Text(selectedBand == .allDay ? "この日の予定なし" : "この時間帯の予定なし")
+                        .font(.caption2)
+                        .foregroundStyle(WanStyle.cocoa)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(WanStyle.card.opacity(0.85), in: Capsule())
+                }
+            }
+            Spacer()
+        }
+        .padding(.top, 8)
+        .padding(.horizontal, 44)
     }
 
     /// 明示操作専用：ズーム15相当まで寄せる（友達レール・検索候補のタップ時だけ呼ぶ）

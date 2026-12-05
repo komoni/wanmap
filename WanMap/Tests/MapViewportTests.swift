@@ -1,0 +1,71 @@
+import CoreLocation
+import MapKit
+import XCTest
+@testable import WanMap
+
+/// 地図の初期表示範囲（P0-2、2026-12-05）。
+/// 「地図を開いた直後に施設が1件も見えない」ことの再発防止として、
+/// 現在地＋最寄り施設が初期範囲に収まることを固定する。
+final class MapViewportTests: XCTestCase {
+
+    /// 西尾市付近の現在地（モック現在地と同じ地域）
+    private let user = CLLocationCoordinate2D(latitude: 34.862, longitude: 137.062)
+
+    private func coord(_ lat: Double, _ lng: Double) -> CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: lat, longitude: lng)
+    }
+
+    func test最寄りは距離順に並び件数で切れる() {
+        let facilities = [coord(35.7, 138.0), coord(34.87, 137.07), coord(34.90, 137.10)]
+        let nearest = MapViewport.nearestCoordinates(to: user, from: facilities, count: 2)
+        XCTAssertEqual(nearest.count, 2)
+        XCTAssertEqual(nearest[0].latitude, 34.87, accuracy: 0.0001)
+        XCTAssertEqual(nearest[1].latitude, 34.90, accuracy: 0.0001)
+    }
+
+    func test初期範囲は現在地と最寄り施設を全部含む() {
+        let facilities = [coord(34.87, 137.07), coord(34.90, 137.10), coord(35.7, 138.0)]
+        let region = MapViewport.initialRegion(userCoordinate: user, facilityCoordinates: facilities)
+        let unwrapped = try? XCTUnwrap(region)
+        XCTAssertNotNil(unwrapped)
+        guard let region = unwrapped else { return }
+        XCTAssertTrue(MapViewport.region(region, contains: user))
+        XCTAssertTrue(MapViewport.region(region, contains: coord(34.87, 137.07)))
+        XCTAssertTrue(MapViewport.region(region, contains: coord(34.90, 137.10)))
+    }
+
+    func test初期範囲は遠い施設に引っ張られて広がりすぎない() {
+        // 最寄り5件に入らない遠方施設（北海道）があっても範囲は最寄りだけで決まる
+        var facilities = (0..<5).map { coord(34.87 + Double($0) * 0.01, 137.07) }
+        facilities.append(coord(43.0, 141.0))
+        let region = MapViewport.initialRegion(userCoordinate: user, facilityCoordinates: facilities)
+        XCTAssertNotNil(region)
+        guard let region else { return }
+        XCTAssertLessThan(region.span.latitudeDelta, 0.5)
+        XCTAssertFalse(MapViewport.region(region, contains: coord(43.0, 141.0)))
+    }
+
+    func test施設が至近でも最小幅を保つ() {
+        let region = MapViewport.initialRegion(userCoordinate: user,
+                                                 facilityCoordinates: [user])
+        XCTAssertNotNil(region)
+        guard let region else { return }
+        XCTAssertEqual(region.span.latitudeDelta, MapViewport.minimumSpan, accuracy: 0.0001)
+        XCTAssertEqual(region.span.longitudeDelta, MapViewport.minimumSpan, accuracy: 0.0001)
+    }
+
+    func test現在地が無い時と施設が無い時は初期範囲を作らない() {
+        XCTAssertNil(MapViewport.initialRegion(userCoordinate: nil,
+                                                 facilityCoordinates: [coord(34.87, 137.07)]))
+        XCTAssertNil(MapViewport.initialRegion(userCoordinate: user, facilityCoordinates: []))
+        XCTAssertNil(MapViewport.nearbyRegion(around: user, facilityCoordinates: []))
+    }
+
+    func test範囲内の件数を数えられる() {
+        let region = MKCoordinateRegion(
+            center: user,
+            span: MKCoordinateSpan(latitudeDelta: 0.1, longitudeDelta: 0.1))
+        let facilities = [coord(34.87, 137.07), coord(35.7, 138.0), user]
+        XCTAssertEqual(MapViewport.count(in: region, of: facilities), 2)
+    }
+}
