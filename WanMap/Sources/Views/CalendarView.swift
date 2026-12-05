@@ -486,7 +486,15 @@ struct CalendarView: View {
 
     private func dayCell(_ day: Date, height: CGFloat, plans dayPlans: [Plan]) -> some View {
         let isToday = calendar.isDateInToday(day)
-        return VStack(spacing: 2) {
+        // 日セルは本物の Button にする（事例29：VStack＋onTapGesture＋
+        // accessibilityElement(children:.combine) の手付け結合では、CIで
+        // 今日セルが StaticText（ラベル＝日付数字だけ）に解決され、
+        // 修飾子の順序を変えても直らなかった。Button は子を自動で
+        // 1要素にまとめ、識別子・ラベルはボタン自身に付く）
+        return Button {
+            daySelection = DaySelection(day: day)
+        } label: {
+        VStack(spacing: 2) {
             // 今日の印は日付の横に並べ、縦の行を増やさない（round2 P0-2：
             // 🐾 の行が入る分だけチップ＋「＋N件」が高さからはみ出して
             // 消えていた）。肉球は絵文字でなく SF Symbol の塗りで出し、
@@ -545,22 +553,20 @@ struct CalendarView: View {
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .top)
         .background(themeStore.cardColor)
         .clipShape(RoundedRectangle(cornerRadius: WanStyle.cardRadius))
-        .onTapGesture { daySelection = DaySelection(day: day) }
-        // ズーム遷移の source はアクセシビリティ修飾子より内側に置く
-        // （外側に置くと結合要素が作られず、識別子が日付数字の
-        // StaticText へ伝播して読み上げラベルが数字だけになる。
-        // CI run 176 の失敗で確定＝DEV_LESSONS 事例28）
+        // 枠全体をタップ可能範囲にする（旧 onTapGesture 時の当たり判定と揃える）
+        .contentShape(RoundedRectangle(cornerRadius: WanStyle.cardRadius))
+        }
+        .buttonStyle(.plain)
         .modifier(DayZoomSource(dayID: calendar.startOfDay(for: day),
                                 namespace: dayZoomNamespace))
         // UIテストが日セル自体を一意に掴むための識別子。
         // セル内の数字テキストは中身やOSの表現に左右され、ラベル検索が安定しないため
         .accessibilityIdentifier(dayCellIdentifier(day))
-        // 読み上げは日付・今日・予定の内訳を1つにまとめる。セルは
-        // onTapGesture なのでボタン特性も付ける（第2単位スポット確認、2026-11-12）
-        .accessibilityElement(children: .combine)
+        // 読み上げは日付・今日・予定の内訳を1つにまとめる（事例29：
+        // 結合は Button の標準挙動に任せ、手付けの combine／isButton
+        // 特性は付けない）
         .accessibilityLabel(dayCellAccessibilityLabel(day: day, plans: dayPlans))
         .accessibilityHint("予定一覧が開きます")
-        .accessibilityAddTraits(.isButton)
     }
 
     /// 予定チップの地色：自分の予定は設定で選んだチップ色、友達の予定は
