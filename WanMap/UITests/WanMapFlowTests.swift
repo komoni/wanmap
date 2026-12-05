@@ -1312,20 +1312,35 @@ final class WanMapFlowTests: XCTestCase {
     // MARK: - フロー18：今日のセルの「＋N件」（round2 P0-2）
 
     /// 今日のセルで予定が3件以上ある時、隠れた件数「＋N件」が見えること。
-    /// シードの今日は4件（チップ2件＋残り2件）で固定してある。
+    /// シードの今日は基本4件だが、「直近の土曜」分2件が土曜には今日へ
+    /// 重なるため総件数は曜日で変わる（CI run 178／DEV_LESSONS 事例30）。
+    /// 件数は固定せず、ラベルから読んだ総件数 N に対して、ラベルの
+    /// 「ほか(N−2)件」と視覚表示の「＋(N−2)件」が一致することを確認する。
     func test18_todayCellShowsOverflowCount() throws {
         launchAndSettleOnCalendar()
         let cell = dayCellElement(on: Date())
         XCTAssertTrue(cell.waitForExistence(timeout: 10),
                       "今日のセルが見つかりませんでした")
-        // セルの読み上げラベルに「予定4件」と「ほか2件」が入っていること
-        XCTAssertTrue(cell.label.contains("予定4件"),
-                      "今日のセルの予定件数が読み上げに入っていません: \(cell.label)")
-        XCTAssertTrue(cell.label.contains("ほか2件"),
-                      "今日のセルで隠れた件数が伝わりません: \(cell.label)")
-        // 視覚表示の「＋2件」テキストも存在すること
-        XCTAssertTrue(app.staticTexts["＋2件"].waitForExistence(timeout: 10),
-                      "今日のセルに「＋2件」が表示されませんでした")
+        // 読み上げラベルから総件数 N（「予定N件」）を取り出す
+        let label = cell.label
+        let regex = try NSRegularExpression(pattern: "予定([0-9]+)件")
+        let labelRange = NSRange(label.startIndex..., in: label)
+        let match = regex.firstMatch(in: label, range: labelRange)
+        let total = match.flatMap { m -> Int? in
+            guard let r = Range(m.range(at: 1), in: label) else { return nil }
+            return Int(label[r])
+        }
+        guard let total else {
+            XCTFail("今日のセルの予定件数が読み上げに入っていません: \(label)")
+            return
+        }
+        XCTAssertGreaterThanOrEqual(total, 3,
+                      "今日の予定が3件未満では「＋N件」の確認になりません: \(label)")
+        // ラベル側の隠れた件数と、視覚表示の「＋N件」が同じ N で一致すること
+        XCTAssertTrue(label.contains("ほか\(total - 2)件"),
+                      "今日のセルで隠れた件数が伝わりません: \(label)")
+        XCTAssertTrue(app.staticTexts["＋\(total - 2)件"].waitForExistence(timeout: 10),
+                      "今日のセルに「＋\(total - 2)件」が表示されませんでした")
     }
 
     // MARK: - 共通処理
