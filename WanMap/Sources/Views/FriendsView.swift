@@ -191,7 +191,9 @@ struct FriendsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
-                    Text("内部ID \(friendStore.me.internalId)")
+                    // 内部ID（usr-…）は利用者向けに出さない（round2 P2-1）。
+                    // ここに出すのは友達に伝えるID（上の大きい表示）だけにする
+                    Text("友達に伝えるIDです（サインインすると友達検索で使われるIDになります）")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

@@ -48,6 +48,8 @@ struct DogMapView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var position: MapCameraPosition = .japanFallback
     @State private var selectedFacility: Facility?
+    /// 同じ地点に集約した予定マーカーをタップした時に出す一覧（round2 P1-3残件）
+    @State private var selectedPlanGroup: PlanGroup?
     @State private var selectedUserPlace: UserPlace?
 
     // 地点登録モード（中心ピン）。入る時・出る時もカメラには触らない。
@@ -152,6 +154,12 @@ struct DogMapView: View {
     /// クラスタリング用アノテーション（IDだけ保持）→ 施設本体への引き当て（名前表示・シート用）
     private var facilityById: [String: Facility] {
         Dictionary(pinnedFacilities.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// 同じ地点の予定を集約したグループ（round2 P1-3残件）。
+    /// 1件だけの地点は従来どおり単体マーカー、複数件は件数付きマーカーにする
+    private var planGroups: [PlanGroup] {
+        MapViewport.groupedPlans(mapPlans).map { PlanGroup(plans: $0) }
     }
 
     /// 地図に出す予定：「今ここ」（常時）＋選択中の日付・時間帯に合う予定のうち座標があるもの。
@@ -362,6 +370,21 @@ struct DogMapView: View {
             UserPlaceSheet(place: place)
                 .presentationDetents([.medium, .large])
         }
+        .sheet(item: $selectedPlanGroup) { group in
+            PlanGroupSheet(plans: group.plans,
+                           facilities: pinnedFacilities.filter {
+                               guard let coordinate = $0.coordinate else { return false }
+                               return coordinate.latitude == group.coordinate.latitude
+                                   && coordinate.longitude == group.coordinate.longitude
+                           },
+                           onSelectFacility: { facility in
+                               Task { @MainActor in
+                                   try? await Task.sleep(for: .milliseconds(400))
+                                   selectedFacility = facility
+                               }
+                           })
+                .presentationDetents([.medium, .large])
+        }
         .sheet(isPresented: $showUserPlaceForm) {
             if let coordinate = pendingPlaceCoordinate {
                 UserPlaceFormView(editing: nil, coordinate: coordinate)
@@ -419,10 +442,26 @@ struct DogMapView: View {
                 }
             }
             // 予定アイコン（選択中の日付・時間帯の予定＋「今ここ」）。タイトルは出さずアイコンだけ。
-            // クラスタリング対象にはしない（従来どおり個別表示）。
-            ForEach(mapPlans) { plan in
-                Annotation(plan.placeName, coordinate: plan.coordinate!) {
-                    planMarker(plan)
+            // 同じ地点の予定は件数付きマーカーへ集約する（round2 P1-3残件）。
+            // SwiftUI Map には zPriority／displayPriority の指定が無いため、
+            // 重なりの優先度は宣言順で担保する：予定は施設・クラスタより
+            // 後ろに宣言し、常に前面に出す。衝突回避はこの集約そのものが担う
+            // （同じ座標に複数マーカーを重ねて数字や名前が隠れる形にしない）。
+            ForEach(planGroups) { group in
+                if group.plans.count == 1, let plan = group.plans.first {
+                    Annotation(plan.placeName, coordinate: group.coordinate) {
+                        planMarker(plan)
+                    }
+                } else {
+                    Annotation(group.plans.first?.placeName ?? "", coordinate: group.coordinate) {
+                        Button {
+                            selectedPlanGroup = group
+                        } label: {
+                            aggregatedPlanMarker(group)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("同じ地点の予定\(group.plans.count)件")
+                    }
                 }
             }
         }
@@ -552,6 +591,27 @@ struct DogMapView: View {
                     .background(WanStyle.card.opacity(0.85))
                     .clipShape(Capsule())
             }
+        }
+    }
+
+    /// 集約マーカー：代表の予定アイコンに件数バッジを重ねる（round2 P1-3残件）。
+    /// タップでその地点の予定・施設の一覧（PlanGroupSheet）を出す
+    private func aggregatedPlanMarker(_ group: PlanGroup) -> some View {
+        ZStack(alignment: .topTrailing) {
+            if let representative = group.plans.first {
+                planMarker(representative)
+            }
+            ZStack {
+                Circle().fill(WanStyle.coral)
+                    .frame(width: 17, height: 17)
+                    .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
+                Text("\(group.plans.count)")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+            .offset(x: 7, y: -7)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
     }
 
@@ -705,9 +765,17 @@ struct DogMapView: View {
             .accessibilityLabel("場所を追加")
 
             Button { showFriends = true } label: {
-                Image(systemName: "person.2")
-                    .font(.system(size: 26))
-                    .foregroundStyle(WanStyle.coral)
+                // カレンダーのヘッダー補助操作と同じ形（線画＋小さな
+                // ラベル）に揃え、右端の余白もカレンダー側
+                // （外側12＋内側10＝22pt）と一致させて、タブを切り替えても
+                // 友達・設定が同じ位置に見えるようにする（round2 P1-7残件）
+                VStack(spacing: 1) {
+                    Image(systemName: "person.2")
+                        .font(.system(size: 22))
+                    Text("友達")
+                        .font(.caption2)
+                }
+                .foregroundStyle(WanStyle.coral)
             }
             .buttonStyle(WanPressButtonStyle())
             .wanTapTarget()
@@ -715,9 +783,13 @@ struct DogMapView: View {
             .accessibilityLabel("友達")
 
             Button { showSettings = true } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 26))
-                    .foregroundStyle(WanStyle.coral)
+                VStack(spacing: 1) {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 22))
+                    Text("設定")
+                        .font(.caption2)
+                }
+                .foregroundStyle(WanStyle.coral)
             }
             .buttonStyle(WanPressButtonStyle())
             .wanTapTarget()
@@ -725,7 +797,10 @@ struct DogMapView: View {
             .accessibilityLabel("設定")
         }
         .frame(height: 44)
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 22)
+        // 地図にも薄いヘッダー帯を敷き、カレンダーのヘッダーカードと
+        // 上部の見た目を揃える（round2 P1-7残件）
+        .background(WanStyle.card.opacity(0.55))
     }
 
     /// 「今ここ」ボタン（P0-1、2026-12-05）。実機フィードバック第2ラウンド
@@ -1627,6 +1702,66 @@ private enum PlaceHit: Identifiable {
 private struct FacilityAnnotation: CoordinateIdentifiable, Identifiable, Hashable, Sendable {
     let id: String  // Facility.id
     var coordinate: CLLocationCoordinate2D
+}
+
+/// 同じ地点に集約した予定のグループ（round2 P1-3残件）
+private struct PlanGroup: Identifiable {
+    let plans: [Plan]
+    var id: UUID { plans.first?.id ?? UUID() }
+    var coordinate: CLLocationCoordinate2D { plans.first?.coordinate ?? CLLocationCoordinate2D() }
+}
+
+/// 集約マーカーの一覧シート：その地点の予定と施設を並べ、施設は選べる
+/// （round2 P1-3残件「拡大後またはタップ後の一覧から両者を選べる」への対応）
+private struct PlanGroupSheet: View {
+    let plans: [Plan]
+    let facilities: [Facility]
+    let onSelectFacility: (Facility) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("この地点の予定") {
+                    ForEach(plans) { plan in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(plan.dogName ?? plan.personName)
+                                .font(.headline)
+                            Text(plan.isPresence ? "今ここ" : "\(plan.timeBand.rawValue)・\(plan.level.rawValue)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                if !facilities.isEmpty {
+                    Section("この地点の施設") {
+                        ForEach(facilities) { facility in
+                            Button {
+                                dismiss()
+                                onSelectFacility(facility)
+                            } label: {
+                                HStack {
+                                    Text(facility.displayName)
+                                        .foregroundStyle(.primary)
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption)
+                                        .foregroundStyle(.tertiary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(plans.first?.placeName ?? "この地点")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("閉じる") { dismiss() }
+                }
+            }
+        }
+    }
 }
 
 /// 表示中の施設クラスタ（ClusterMap の計算結果から、表示に必要な分だけ抜き出した形）

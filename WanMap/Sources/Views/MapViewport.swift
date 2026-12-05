@@ -91,6 +91,25 @@ enum MapViewport {
             span: MKCoordinateSpan(latitudeDelta: latDelta, longitudeDelta: lngDelta))
     }
 
+    /// 同じ地点（座標が完全一致）の予定を1グループにまとめる
+    /// （round2 P1-3残件：同じ地点の予定は件数付きマーカーへ集約する。
+    /// 入力順を保ち、座標の無い予定は含めない）
+    static func groupedPlans(_ plans: [Plan]) -> [[Plan]] {
+        var groups: [[Plan]] = []
+        var keys: [String] = []
+        for plan in plans {
+            guard let coordinate = plan.coordinate else { continue }
+            let key = "\(coordinate.latitude),\(coordinate.longitude)"
+            if let index = keys.firstIndex(of: key) {
+                groups[index].append(plan)
+            } else {
+                keys.append(key)
+                groups.append([plan])
+            }
+        }
+        return groups
+    }
+
     /// 座標が範囲内にあるか（境界上は内側として扱う）
     static func region(_ region: MKCoordinateRegion,
                        contains coordinate: CLLocationCoordinate2D) -> Bool {

@@ -115,13 +115,22 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                             .textSelection(.enabled)
                     }
-                    HStack {
-                        Text("内部ID")
-                        Spacer()
-                        Text(friendStore.me.internalId)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
+                    // 表示IDが「友達に伝えるID」であることを明記する
+                    // （round2 P2-1）
+                    Text("友達に伝えるIDです。友達はこのIDであなたを探せます。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    // 内部ID（usr-…）は利用者向けには出さず、サポート用として
+                    // 折りたたみの中だけに置く（round2 P2-1。round1 P2-12の再掲分）
+                    DisclosureGroup("サポート用ID（通常は使いません）") {
+                        HStack {
+                            Text("内部ID")
+                            Spacer()
+                            Text(friendStore.me.internalId)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .textSelection(.enabled)
+                        }
                     }
                 }
 

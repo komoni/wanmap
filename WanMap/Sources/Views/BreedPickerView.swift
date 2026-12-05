@@ -49,28 +49,41 @@ struct BreedPickerView: View {
                         .accessibilityLabel("検索をクリア")
                     }
                 }
-                HStack {
-                    // 見出しは Picker 自身のタイトルが担う（重ねて置くと二重表示になる）
-                    Picker("並び替え", selection: $markerSettings.breedSort) {
-                        ForEach(BreedSort.allCases, id: \.self) { sort in
-                            Text(sort.displayName).tag(sort)
+                // 並び替えは種類と向きを1つのメニューにまとめる
+                // （round2 P2-4：従来は「人気順 ⌃⌄」のピッカーと上下記号の
+                // ボタンが別々にあり、どちらが何を変えるのか紛らわしかった）
+                Menu {
+                    ForEach(BreedSort.allCases, id: \.self) { sort in
+                        ForEach([true, false], id: \.self) { ascending in
+                            Button {
+                                markerSettings.breedSort = sort
+                                markerSettings.breedSortAscending = ascending
+                            } label: {
+                                if markerSettings.breedSort == sort
+                                    && markerSettings.breedSortAscending == ascending {
+                                    Label(sortOptionLabel(sort, ascending: ascending),
+                                          systemImage: "checkmark")
+                                } else {
+                                    Text(sortOptionLabel(sort, ascending: ascending))
+                                }
+                            }
                         }
                     }
-                    .pickerStyle(.menu)
-                    .accessibilityIdentifier("breedSortPicker")
-                    // 並びの向き（上から＝昇順／下から＝降順）の切り替え。
-                    // 意味が図柄で伝わるボタンは文字でなくアイコンで表す（本人の基本ルール）
-                    Button {
-                        markerSettings.breedSortAscending.toggle()
-                    } label: {
-                        Image(systemName: "arrow.up.arrow.down")
-                            .font(.body)
+                } label: {
+                    HStack {
+                        Text("並び替え")
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Text(sortOptionLabel(markerSettings.breedSort,
+                                             ascending: markerSettings.breedSortAscending))
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
-                    .accessibilityIdentifier("breedSortDirectionButton")
-                    .accessibilityLabel(markerSettings.breedSortAscending
-                                        ? "上から並び替え中。下からに切り替える"
-                                        : "下から並び替え中。上からに切り替える")
+                    .contentShape(Rectangle())
                 }
+                .accessibilityIdentifier("breedSortPicker")
             }
 
             if isSearching {
@@ -119,6 +132,9 @@ struct BreedPickerView: View {
                 }
             }
         }
+        // 並び替えカードと結果カードの間が広く浮いて見えるため、
+        // セクション間隔を 20pt に揃える（round2 P2-5）
+        .listSectionSpacing(20)
         .navigationTitle("犬種を選ぶ")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -126,8 +142,25 @@ struct BreedPickerView: View {
             // 検索欄はキーボードに隠れて閉じにくい、という実機フィードバック対応
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("完了") { searchFocused = false }
+                // 「完了」だけでは犬種の確定か入力の終了か分からないため、
+                // キーボードを閉じる操作であることを文言とアイコンで示す
+                // （round2 P2-4）
+                Button { searchFocused = false } label: {
+                    Label("キーボードを閉じる", systemImage: "keyboard.chevron.compact.down")
+                }
             }
+        }
+    }
+
+    /// 並び替えの選択肢の文言（向きまで言葉で言い切る。round2 P2-4）
+    private func sortOptionLabel(_ sort: BreedSort, ascending: Bool) -> String {
+        switch (sort, ascending) {
+        case (.popularity, true): return "人気の高い順"
+        case (.popularity, false): return "人気の低い順"
+        case (.kana, true): return "50音順（あ→わ）"
+        case (.kana, false): return "50音順（わ→あ）"
+        case (.size, true): return "サイズの小さい順"
+        case (.size, false): return "サイズの大きい順"
         }
     }
 

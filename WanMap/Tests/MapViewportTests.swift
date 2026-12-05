@@ -88,4 +88,31 @@ final class MapViewportTests: XCTestCase {
         let facilities = [coord(34.87, 137.07), coord(35.7, 138.0), user]
         XCTAssertEqual(MapViewport.count(in: region, of: facilities), 2)
     }
+
+    // MARK: - round2 P1-3残件（同じ地点の予定の集約）
+
+    private func planAt(_ lat: Double?, _ lng: Double?, place: String) -> Plan {
+        Plan(id: UUID(), personName: "テスト", dogName: nil, placeName: place,
+             latitude: lat, longitude: lng, date: Date(), timeBand: .allDay,
+             level: .going, isEvent: false, eventDeadline: nil,
+             isPresence: false, createdAt: Date())
+    }
+
+    func test同じ地点の予定は1グループにまとまり入力順を保つ() {
+        let a = planAt(34.87, 137.07, place: "A")
+        let b = planAt(35.0, 137.5, place: "B")
+        let c = planAt(34.87, 137.07, place: "A2")
+        let groups = MapViewport.groupedPlans([a, b, c])
+        XCTAssertEqual(groups.count, 2)
+        XCTAssertEqual(groups[0].map(\.placeName), ["A", "A2"])
+        XCTAssertEqual(groups[1].map(\.placeName), ["B"])
+    }
+
+    func test座標の無い予定は集約に含めない() {
+        let noCoord = planAt(nil, nil, place: "座標なし")
+        let withCoord = planAt(34.87, 137.07, place: "A")
+        let groups = MapViewport.groupedPlans([noCoord, withCoord])
+        XCTAssertEqual(groups.count, 1)
+        XCTAssertEqual(groups[0].map(\.placeName), ["A"])
+    }
 }

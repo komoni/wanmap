@@ -39,6 +39,10 @@ struct DayPlansView: View {
             List {
                 ForEach(plans) { plan in
                     row(for: plan)
+                        // 区切り線は全行とも文字の位置（アイコン幅34＋間隔10）
+                        // から始めて揃える（round2 P2-3）
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 44 }
+                        .listRowBackground(WanStyle.card)
                         .contentShape(Rectangle())
                         .onTapGesture {
                             // 友達の予定（ownerUid あり）は表示専用で、編集を開かない
@@ -78,6 +82,10 @@ struct DayPlansView: View {
                         }
                 }
             }
+            // シートの地は iOS標準の灰色でなく世界観のクリームにする
+            // （round2 P2-3）
+            .scrollContentBackground(.hidden)
+            .background(WanStyle.canvas)
             // 予定が無い日は真っ白でバグと勘違いされやすいため、空状態を明示する
             // （実機フィードバック第4ラウンド F1、2026-11-21）
             .overlay {
@@ -171,6 +179,14 @@ struct DayPlansView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            Spacer()
+            // 編集できる行だけシェブロンを付け、タップで編集できることを
+            // 見た目でも示す（round2 P2-2。友達の予定と「今ここ」は表示専用）
+            if !plan.isPresence, plan.ownerUid == nil {
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
         }
     }
 
@@ -185,7 +201,21 @@ struct DayPlansView: View {
     }
 
     private func subtitle(for plan: Plan) -> String {
+        // 「今ここ」の行は、時間帯の「今」と紛らわしくしないよう
+        // 副題を「今ここ（〜時まで）」にする（round2 P2-2。失効は
+        // 作成から2時間＝Plan.isExpiredPresence と同じ境界）
+        if plan.isPresence {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "ja_JP")
+            f.dateFormat = "H:mm"
+            let until = plan.createdAt.addingTimeInterval(2 * 60 * 60)
+            var parts = ["今ここ（\(f.string(from: until))まで）"]
+            if let dog = plan.dogName, !dog.isEmpty { parts.append(dog) }
+            return parts.joined(separator: "・")
+        }
         var parts = [plan.timeBand.rawValue, plan.level.rawValue]
+        // 友達の予定には持ち主を出す（round2 P2-2）
+        if plan.ownerUid != nil { parts.append("\(plan.personName)の予定") }
         if let dog = plan.dogName, !dog.isEmpty { parts.append(dog) }
         if let deadline = plan.eventDeadline {
             let f = DateFormatter()

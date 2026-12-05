@@ -36,6 +36,12 @@ struct RootView: View {
     #endif
 
     init() {
+        // タブバーの非選択色は SwiftUI の tint では指定できないため、
+        // UITabBar の unselectedItemTintColor（UIKit側の指定手段）で
+        // #8A8788 に固定する（round2 P1-8残件の代替手段。選択色は
+        // 従来どおり強調色トークンの tint が担う）
+        UITabBar.appearance().unselectedItemTintColor =
+            UIColor(red: 0x8A / 255.0, green: 0x87 / 255.0, blue: 0x88 / 255.0, alpha: 1)
         // UIテスト専用の起動経路（DEBUGのみ。通常起動の実データには一切混ぜない）：
         // - -UITestingSeedData：仮想ユーザーのシード予定で起動し、撮影対象の画面に
         //   予定が見える状態にする（画面撮影用。位置は実GPS経路のまま）。

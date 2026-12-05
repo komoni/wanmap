@@ -16,6 +16,9 @@ packages:
     url: https://github.com/firebase/firebase-ios-sdk
     from: 11.0.0
 options:
+  # 開発言語は日本語（round2 P2-6：対応言語に ja が無いと
+  # 「Sign in with Apple」等の標準ボタンが端末言語に従わず英語のままになる）
+  developmentLanguage: ja
   # バンドルIDの接頭辞（フェーズLで正式ドメインに統一）。
   # 本体は settings で jp.wanmap.app を明示し、拡張は jp.wanmap.app.share を明示する。
   # テストターゲットはこの接頭辞から自動生成される（jp.wanmap.WanMapTests）。
@@ -123,6 +126,13 @@ targets:
         UILaunchScreen: {}
         # ホーム画面の表示名（フェーズL）。2026-12-02 本人決定で BowWowNow へ改称（表示名のみ。バンドルID等は不変）
         CFBundleDisplayName: BowWowNow
+        # 対応言語（round2 P2-6）。標準部品（Sign in with Apple ボタン等）が
+        # 端末の言語設定に従うために必要で、日本語環境では
+        # 「Appleでサインイン」と出ることが提出前の通し確認の対象
+        CFBundleDevelopmentRegion: ja
+        CFBundleLocalizations:
+          - ja
+          - en
         # 縦向き前提のアプリなので、サポート向きを Portrait のみに明示する（フェーズL）。
         # これが無いと CI で「All interface orientations must be supported unless
         # the app requires full screen.」の警告が出る。
