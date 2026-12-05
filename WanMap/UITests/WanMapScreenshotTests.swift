@@ -68,17 +68,12 @@ final class WanMapScreenshotTests: XCTestCase {
         attachScreenshot("02-map")
     }
 
-    /// ③ イベント一覧（カレンダーのイベントボタンから開くシート。
-    /// 旧イベントタブは実機フィードバック⑩で廃止し、ここへ統合した）
+    /// ③ イベント（募集）の入口が初版では出ていないこと（P0-3）。
+    /// ヘッダーにイベントアイコンが無いことを確認し、カレンダーを撮る
     func test03_events() throws {
         launchAndSettleOnCalendar()
-        let eventsButton = app.buttons["calendarEventsButton"]
-        XCTAssertTrue(eventsButton.waitForExistence(timeout: 15),
-                      "イベントボタンが見つかりませんでした")
-        eventsButton.tap()
-        // イベント一覧にはシードの募集（ドッグウィズ）が並ぶ
-        XCTAssertTrue(app.staticTexts["ドッグウィズ"].waitForExistence(timeout: 15),
-                      "イベント一覧にシードの募集が表示されませんでした")
+        XCTAssertFalse(app.buttons["calendarEventsButton"].exists,
+                       "初版ではイベント（募集）の入口を出さないはずでした")
         attachScreenshot("03-events")
     }
 
@@ -124,7 +119,7 @@ final class WanMapScreenshotTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["設定"].waitForExistence(timeout: 15),
                       "設定画面が開きませんでした")
         attachScreenshot("05-settings")
-        // 下部の仮項目（プライバシー・安全）も撮影・存在確認する
+        // 下部（プライバシー・安全）も撮影・存在確認する
         let blockedRow = app.buttons["blockedPeopleRow"]
         var swipes = 0
         while !blockedRow.exists && swipes < 8 {
@@ -132,7 +127,7 @@ final class WanMapScreenshotTests: XCTestCase {
             swipes += 1
         }
         XCTAssertTrue(blockedRow.waitForExistence(timeout: 5),
-                      "「ブロックした人」の仮項目が見つかりませんでした")
+                      "「ブロックした人」の項目が見つかりませんでした")
         attachScreenshot("05-settings-lower")
         let deleteRow = app.buttons["deleteAccountRow"]
         swipes = 0

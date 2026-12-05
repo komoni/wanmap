@@ -11,7 +11,10 @@ import Observation
 ///   バッチでは申請の更新がルールから見えないため同時に行わない。
 ///   2段階目が失敗しても、承認済みで友達関係が無い申請を見つけたら
 ///   次のスナップショットで自動で作り直す（自己修復）
-/// - ブロックはルール側の土台のみで、画面はまだ無い（最小形）
+/// - ブロックは blocks/{uid}/targets へ相手情報の控え付きで保存する
+///   （P0-3、2026-12-05で画面まで実装）。ブロック時は友達関係と申請を
+///   サーバー側でも取り除き、閲覧ゲート（ルールの canView）が双方向に
+///   閉じる。解除は blocks の登録を消すだけで、友達関係は戻らない
 @MainActor
 @Observable
 final class FriendService {
@@ -42,6 +45,9 @@ final class FriendService {
     @ObservationIgnored private var outgoingRelations: [FriendRelation] = []
     @ObservationIgnored private var friendRelations: [FriendRelation] = []
     @ObservationIgnored private var hiddenTargets: Set<String> = []
+    /// ブロックした相手（解除画面の表示に使う相手情報の控え付き）
+    @ObservationIgnored private var blockedUsers: [AppUser] = []
+    @ObservationIgnored private var blockedTargets: Set<String> { Set(blockedUsers.map(\.internalId)) }
     @ObservationIgnored private var friendUids: Set<String> = []
     /// 友達uidの集合（同期サービスが購読先を決めるのに使う）
     var currentFriendUids: Set<String> { friendUids }
@@ -98,6 +104,15 @@ final class FriendService {
         store.serverHideHandler = { [weak self] targetId, hide in
             Task { await self?.setHidden(targetUid: targetId, hidden: hide) }
         }
+        store.serverBlockHandler = { [weak self] user, block in
+            Task {
+                if block {
+                    await self?.blockUser(user)
+                } else {
+                    await self?.unblockUser(uid: user.internalId)
+                }
+            }
+        }
         store.serverDogProfileHandler = { [weak self] breedId, colorId, dogName in
             Task { await self?.updateOwnDogProfile(breedId: breedId, colorId: colorId, dogName: dogName) }
         }
@@ -139,6 +154,32 @@ final class FriendService {
                         self.publish()
                     }
                 })
+
+        // ブロックした相手（自分の targets）。文書には解除画面の表示に使う
+        // 相手情報の控え（表示ID・名前・犬の名前・犬種・毛色）を持たせる。
+        // ブロック後は相手の users 文書を読めない（閲覧ゲートが閉じる）ため、
+        // 表示材料はこの控えが唯一の出所になる
+        listeners.append(
+            db.collection("blocks").document(uid).collection("targets")
+                .addSnapshotListener { [weak self] snapshot, _ in
+                    guard let self, let snapshot else { return }
+                    Task { @MainActor in
+                        self.blockedUsers = snapshot.documents.map { doc in
+                            Self.blockedUser(uid: doc.documentID, data: doc.data())
+                        }
+                        self.publish()
+                    }
+                })
+    }
+
+    /// blocks の控えから AppUser を組み立てる（単体テスト対象）
+    nonisolated static func blockedUser(uid: String, data: [String: Any]) -> AppUser {
+        AppUser(internalId: uid,
+                appIssuedId: data["displayId"] as? String ?? "",
+                displayName: data["displayName"] as? String ?? "",
+                dogName: data["dogName"] as? String,
+                breedId: data["dogBreedId"] as? String,
+                dogColorId: data["dogColorId"] as? String)
     }
 
     func stop() {
@@ -149,9 +190,11 @@ final class FriendService {
         outgoingRelations = []
         friendRelations = []
         hiddenTargets = []
+        blockedUsers = []
         friendUids = []
         profileCache = [:]
         store?.serverHideHandler = nil
+        store?.serverBlockHandler = nil
         store?.serverDogProfileHandler = nil
         store?.exitServerMode()
         store = nil
@@ -269,7 +312,8 @@ final class FriendService {
             guard let members = doc.data()["members"] as? [String] else { continue }
             others.append(contentsOf: members.filter { $0 != myUid })
         }
-        let newUids = Set(others)
+        // ブロックした相手は、関係文書が残っていても友達として扱わない
+        let newUids = Set(others).subtracting(blockedTargets)
         let changed = newUids != friendUids
         // 友達でなくなった相手は、購読・プロフィール・写真キャッシュを片付ける
         for removed in friendUids.subtracting(newUids) {
@@ -332,7 +376,10 @@ final class FriendService {
 
     /// 承認済みなのに友達関係が無い申請を見つけたら作り直す
     private func healFriendship(with otherUid: String) {
-        guard let myUid, !friendUids.contains(otherUid) else { return }
+        // ブロックした相手との関係は作り直さない（ブロック時に申請も消すが、
+        // 残っていた場合の自己修復で関係が復活しないための担保）
+        guard let myUid, !friendUids.contains(otherUid),
+              !blockedTargets.contains(otherUid) else { return }
         let pair = Self.pairId(myUid, otherUid)
         Task { @MainActor in
             try? await Firestore.firestore().collection("friendships").document(pair)
@@ -344,6 +391,7 @@ final class FriendService {
     private func publish() {
         rebuildFriends()
         store?.applyServerRelations(incomingRelations + outgoingRelations + friendRelations)
+        store?.applyServerBlocked(blockedUsers)
     }
 
     // MARK: - 検索・申請
@@ -457,6 +505,52 @@ final class FriendService {
             errorMessage = nil
         } catch {
             errorMessage = "取り消せませんでした。通信状態を確認してもう一度お試しください"
+        }
+    }
+
+    /// ブロック（FriendStore.block から転送される）。
+    /// blocks へ登録し、友達関係と申請（双方向）を取り除く。
+    /// 登録が失敗したら関係は消さない（ブロックできていないのに友達だけ
+    /// 消える状態を作らない）。
+    func blockUser(_ user: AppUser) async {
+        guard let myUid else { return }
+        let db = Firestore.firestore()
+        var data: [String: Any] = [
+            "displayId": user.appIssuedId,
+            "displayName": user.displayName,
+            "createdAt": FieldValue.serverTimestamp(),
+        ]
+        if let v = user.dogName { data["dogName"] = v }
+        if let v = user.breedId { data["dogBreedId"] = v }
+        if let v = user.dogColorId { data["dogColorId"] = v }
+        do {
+            try await db.collection("blocks").document(myUid)
+                .collection("targets").document(user.internalId).setData(data)
+        } catch {
+            errorMessage = "ブロックを保存できませんでした。通信状態を確認してもう一度お試しください"
+            return
+        }
+        // 関係の後片付けはベストエフォート：残っても閲覧ゲートが閉じ、
+        // 友達一覧の合成でもブロック相手は除外される
+        try? await db.collection("friendships")
+            .document(Self.pairId(myUid, user.internalId)).delete()
+        try? await db.collection("friendRequests")
+            .document(Self.requestId(from: myUid, to: user.internalId)).delete()
+        try? await db.collection("friendRequests")
+            .document(Self.requestId(from: user.internalId, to: myUid)).delete()
+        errorMessage = nil
+    }
+
+    /// ブロック解除（FriendStore.unblock から転送される）。
+    /// 友達関係は戻らない（必要なら改めて申請してもらう）。
+    func unblockUser(uid targetUid: String) async {
+        guard let myUid else { return }
+        do {
+            try await Firestore.firestore().collection("blocks").document(myUid)
+                .collection("targets").document(targetUid).delete()
+            errorMessage = nil
+        } catch {
+            errorMessage = "ブロックを解除できませんでした。通信状態を確認してもう一度お試しください"
         }
     }
 

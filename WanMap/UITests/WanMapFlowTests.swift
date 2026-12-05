@@ -1197,26 +1197,13 @@ final class WanMapFlowTests: XCTestCase {
                        "「閉じる」で日別予定が閉じませんでした")
     }
 
-    /// イベント一覧に右上の「閉じる」があり、押すと閉じられること。
-    /// 実機フィードバック第4ラウンド F4（2026-11-21）。
-    func test14_eventsSheetHasCloseButton() throws {
+    /// イベント（募集）の入口が初版では出ていないこと（P0-3、2026-12-05）。
+    /// 以前はイベント一覧シートの開閉を確認していた（F4）が、入口ごと
+    /// 隠す決定に伴い「入口が無いこと」の確認へ置き換えた。
+    func test14_eventsEntryHidden() throws {
         launchAndSettleOnCalendar()
-        let eventsButton = app.buttons["calendarEventsButton"]
-        XCTAssertTrue(eventsButton.waitForExistence(timeout: 15),
-                      "イベントボタンが見つかりませんでした")
-        eventsButton.tap()
-        XCTAssertTrue(app.navigationBars["イベント"].waitForExistence(timeout: 15),
-                      "イベント一覧が開きませんでした")
-
-        let closeButton = app.buttons["閉じる"]
-        XCTAssertTrue(closeButton.waitForExistence(timeout: 10),
-                      "イベント一覧に「閉じる」がありませんでした")
-        closeButton.tap()
-        let eventsGone = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "exists == false"),
-            object: app.navigationBars["イベント"])
-        XCTAssertEqual(XCTWaiter().wait(for: [eventsGone], timeout: 8), .completed,
-                       "「閉じる」でイベント一覧が閉じませんでした")
+        XCTAssertFalse(app.buttons["calendarEventsButton"].exists,
+                       "初版ではイベント（募集）の入口を出さないはずでした")
     }
 
     /// フロー15：設定から要望フォームを開くと、未サインインでは

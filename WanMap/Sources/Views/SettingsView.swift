@@ -9,7 +9,7 @@ import SwiftUI
 /// - 音と触覚（効果音・触覚のON/OFFと試聴。FeedbackSettings／FeedbackService）
 /// - 「見せない相手」リスト：友達画面と同じ FriendStore のデータを触るので連動する
 /// - アカウント削除（単位2-7で実装。AccountDeletionView へ遷移）と、
-///   将来機能の仮項目（ブロックした人。タップでは「準備中」を正直に表示する）
+///   ブロックした人（P0-3で実装。一覧で解除でき、ブロックは友達画面から）
 /// - Instagram連携は行わない（公式APIの制約により2026-11-13に不採用を決定）
 /// - 位置情報の扱い（端末内のみ・「今ここ」は2時間で消去）の説明と非表示モード
 /// - ローカルデータ（予定・友達・追加した場所）のリセット（確認ダイアログ付き）
@@ -33,8 +33,6 @@ struct SettingsView: View {
     /// 名前入力欄のフォーカス（キーボードの「完了」で閉じるために使う）
     @FocusState private var dogNameFocused: Bool
     @State private var showResetConfirm = false
-    /// 仮項目（将来機能）をタップした時の「準備中」表示
-    @State private var showComingSoon = false
     /// リセット結果の表示文。失敗を成功として見せないため、結果に応じて出し分ける
     @State private var resetMessage: String?
     @State private var resetHadFailure = false
@@ -310,19 +308,19 @@ struct SettingsView: View {
                 }
 
                 // プライバシー・安全。アカウント削除は単位2-7で実装済み
-                // （AccountDeletionView へ遷移）。ブロックした人は仮項目のままで、
-                // タップでは「準備中」を正直に表示する。
+                // （AccountDeletionView へ遷移）。ブロックした人は P0-3
+                // （2026-12-05）で実装済み：一覧（BlockedUsersView）で
+                // 件数の確認と解除ができる。ブロック自体は友達画面の行から。
                 Section {
-                    Button {
-                        showComingSoon = true
+                    NavigationLink {
+                        BlockedUsersView()
                     } label: {
                         HStack {
                             Text("ブロックした人")
                                 .foregroundStyle(.primary)
                             Spacer()
-                            Text("0件")
+                            Text("\(friendStore.blockedUsers.count)件")
                                 .foregroundStyle(.secondary)
-                            comingSoonBadge
                         }
                     }
                     .accessibilityIdentifier("blockedPeopleRow")
@@ -456,11 +454,6 @@ struct SettingsView: View {
             } message: {
                 Text("この端末に保存した予定・友達・追加した場所のデータをすべて消します。自分のIDも新しく作り直されます。")
             }
-            .alert("準備中", isPresented: $showComingSoon) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text("この機能は準備中です。")
-            }
             // 写真の選択→切り抜き→保存（写真チップ、2026-12-01）。
             // シートは画面の根に付ける（DEV_LESSONS 事例20）
             .photosPicker(isPresented: $showPhotoPicker,
@@ -499,16 +492,6 @@ struct SettingsView: View {
                 Text("地図のチップは犬種アイコンの表示に戻ります。友達の画面でも写真は表示されなくなります。")
             }
         }
-    }
-
-    /// 仮項目の右端に出す「準備中」バッジ（将来機能の置き場であることを見た目でも伝える）
-    private var comingSoonBadge: some View {
-        Text("準備中")
-            .font(.caption2)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(Color.secondary.opacity(0.15)))
-            .foregroundStyle(.secondary)
     }
 
     // MARK: - 自分の犬まわり

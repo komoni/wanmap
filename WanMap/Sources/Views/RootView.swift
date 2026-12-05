@@ -5,7 +5,7 @@ import CoreLocation
 import SwiftLocation
 #endif
 
-/// ルート：カレンダーがメイン画面（最初に開く画面）、地図とイベントはタブ（決定済み仕様）
+/// ルート：カレンダーがメイン画面（最初に開く画面）、地図はタブ（決定済み仕様）
 struct RootView: View {
     @State private var facilityStore = FacilityStore()
     @State private var userPlaceStore = UserPlaceStore()
@@ -405,66 +405,13 @@ struct RootView: View {
 }
 
 /// タブの識別（並び順は TabView の宣言順と一致させる）。
-/// イベントは旧タブを廃止し、カレンダーのボタンから開く形に統合した
-/// （実機フィードバック⑩、2026-11-14）
+/// イベントは旧タブ→カレンダーのボタンと変遷したが、初版では入口ごと
+/// 隠す（P0-3、2026-12-04の本人の決定）
 enum AppTab: Hashable {
     case calendar, map
 }
 
-/// イベント一覧：イベント（募集）の予定だけを開催日が近い順に並べ、過去分は自動で隠す。
-/// 募集への参加・承認機能は未実装（使う人が増えてからのバージョンアップで入れる想定）。
-struct EventsView: View {
-    @Environment(PlanStore.self) private var planStore
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            List {
-                ForEach(planStore.upcomingEvents()) { plan in
-                    HStack(spacing: 10) {
-                        ZStack {
-                            Circle().fill(WanStyle.lavender.opacity(0.55)).frame(width: 34, height: 34)
-                            Text("🐶")
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(plan.placeName.isEmpty ? "場所未定" : plan.placeName)
-                                .font(.headline)
-                                .lineLimit(1)
-                            Text(subtitle(for: plan))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                Section {
-                    Text("募集への参加・承認機能は準備中です")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .navigationTitle("イベント")
-            // 他の画面と揃えて右上に「閉じる」を置く
-            // （実機フィードバック第4ラウンド F4、2026-11-21）
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("閉じる") { dismiss() }
-                }
-            }
-        }
-    }
-
-    private func subtitle(for plan: Plan) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "ja_JP")
-        f.dateFormat = "M/d（E）"
-        var parts = [f.string(from: plan.date), plan.timeBand.rawValue, plan.level.rawValue]
-        if let dog = plan.dogName, !dog.isEmpty { parts.append(dog) }
-        if let deadline = plan.eventDeadline {
-            let df = DateFormatter()
-            df.locale = Locale(identifier: "ja_JP")
-            df.dateFormat = "M/d"
-            parts.append("締切 \(df.string(from: deadline))")
-        }
-        return parts.joined(separator: "・")
-    }
-}
+/// イベント（募集）の一覧画面は初版では置かない（P0-3、2026-12-04の
+/// 本人の決定：イベント（募集）は入口ごと隠す）。予定データの isEvent は
+/// 互換のために残すが、出す入口（フォームの選択肢・ヘッダーのアイコン・
+/// 一覧画面）は全て外してある。

@@ -122,7 +122,6 @@ struct PlanFormView: View {
                 dateSection
                 if editing == nil { recurrenceSection }
                 dogSection
-                typeSection
                 privacySection
                 if editing != nil { deleteSection }
             }
@@ -450,40 +449,11 @@ struct PlanFormView: View {
         }
     }
 
-    /// 締切を直接編集できる場面かどうか。
-    /// 締切は各回で個別に設定するものなので、繰り返しの新規作成と
-    /// シリーズ全体・この回以降の変更では扱わない（各回だけの変更では従来どおり編集できる）。
-    private var showsDeadlineControls: Bool {
-        if editing != nil {
-            return editingSeries == nil || editScope == .occurrence
-        }
-        return recurrenceKind == nil
-    }
-
-    private var typeSection: some View {
-        Section {
-            Picker("", selection: $isEvent) {
-                Text("通常の集まり").tag(false)
-                Text("イベント（募集）").tag(true)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            if isEvent {
-                if showsDeadlineControls {
-                    Toggle("締め切りを設定", isOn: $hasDeadline)
-                    if hasDeadline {
-                        DatePicker("締め切り", selection: $deadline, displayedComponents: [.date, .hourAndMinute])
-                    }
-                } else {
-                    Text("締め切りは各回の予定で個別に設定できます")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        } header: {
-            Label("予定のタイプ", systemImage: "ticket")
-        }
-    }
+    // 予定のタイプ（イベント（募集））の選択肢は初版では出さない（P0-3、
+    // 2026-12-04の本人の決定：イベント（募集）は入口ごと隠す）。
+    // isEvent のデータ項目自体は残し、過去に作られたイベント予定を編集しても
+    // 種別と締め切りが勝手に消えないようにする（保存処理は従来どおり
+    // isEvent／hasDeadline の状態を書き戻す）。
 
     private var privacySection: some View {
         Section {

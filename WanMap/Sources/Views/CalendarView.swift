@@ -17,7 +17,6 @@ struct CalendarView: View {
     @State private var displayedMonth: Date = Date()
     @State private var showYear = false
     @State private var daySelection: DaySelection?
-    @State private var showEvents = false
     @State private var showFriends = false
     @State private var showSettings = false
     @State private var showStoryImport = false
@@ -118,7 +117,6 @@ struct CalendarView: View {
                     namespace: dayZoomNamespace,
                     reduceMotion: reduceMotion))
         }
-        .sheet(isPresented: $showEvents) { EventsView() }
         .sheet(isPresented: $showFriends) { FriendsView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showStoryImport) { StoryImportView() }
@@ -277,19 +275,13 @@ struct CalendarView: View {
         .fixedSize(horizontal: true, vertical: false)
     }
 
-    /// 補助操作（イベント・取り込み・友達・設定）。タップ領域の高さは44ptを維持し、
+    /// 補助操作（取り込み・友達・設定）。タップ領域の高さは44ptを維持し、
     /// 1段（compact）では幅だけ30ptに詰める。
-    /// イベントは旧タブの統合先（実機フィードバック⑩、2026-11-14）
+    /// イベント（募集）の入口は初版では置かない（P0-3、2026-12-04の
+    /// 本人の決定：入口ごと隠す。旧タブ→ヘッダーボタンと変遷した入口を外し、
+    /// 補助操作は3つになる）
     private func auxButtons(compact: Bool) -> some View {
         HStack(spacing: compact ? 2 : 8) {
-            Button { showEvents = true } label: {
-                Image(systemName: "ticket")
-                    .font(.system(size: 25))
-                    .foregroundStyle(themeStore.headerIconColor)
-            }
-            .buttonStyle(WanPressButtonStyle())
-            .modifier(HeaderTapTarget(compact: compact))
-            .accessibilityIdentifier("calendarEventsButton")
             Button { showStoryImport = true } label: {
                 Image(systemName: "doc.on.clipboard")
                     .font(.system(size: 25))

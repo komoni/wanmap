@@ -14,14 +14,21 @@ import Observation
 ///   モック申請を作らず、初期の友達関係は空にする。
 /// - 「見せない」（hideFromMe）は「この人には自分の位置・存在を見せない」リスト。
 ///   実データはこの relations の1か所だけで、友達画面と設定画面は同じデータを触る。
+/// - ブロック（P0-3、2026-12-05で最低限実装）：友達の行からブロックすると
+///   友達関係を解消し、blockedUsers へ移す。設定の「ブロックした人」一覧から
+///   解除できる。サーバー側は blocks/{uid}/targets に保存され、閲覧ゲート
+///   （firestore.rules の canView）が双方向に閉じるため、ブロックした相手にも
+///   ブロックされた相手にも、互いの予定・今ここ・プロフィールは届かない。
 /// - 共有範囲の原則：位置・予定が見えるのは「アプリ内友達 ∩ アプリ利用者 ∩
-///   共有同意 ∩ 見せないリスト外」だけ。全員に見える設計にはしない。
+///   共有同意 ∩ 見せないリスト外 ∩ ブロック外」だけ。全員に見える設計にはしない。
 @Observable
 final class FriendStore {
     /// 自分（端末内に1件）
     private(set) var me: AppUser
     /// 友達関係の一覧（申請中・受信中・友達）
     private(set) var relations: [FriendRelation] = []
+    /// ブロックした相手の一覧（解除の表示に必要な相手情報の控えを持つ）
+    private(set) var blockedUsers: [AppUser] = []
 
     private let persists: Bool
 
@@ -32,6 +39,15 @@ final class FriendStore {
 
     /// 連携中の「見せない」切り替えの転送先（FriendService が設定する）
     @ObservationIgnored var serverHideHandler: ((String, Bool) -> Void)?
+
+    /// 連携中のブロック／解除の転送先（FriendService が設定する）。
+    /// 引数は（相手、ブロックするなら true・解除なら false）
+    @ObservationIgnored var serverBlockHandler: ((AppUser, Bool) -> Void)?
+
+    /// サーバー側のブロック一覧の反映（FriendService から呼ばれる）
+    func applyServerBlocked(_ users: [AppUser]) {
+        blockedUsers = users
+    }
 
     /// 連携中の自分の犬情報（犬種・毛色）の転送先（FriendService が設定する）。
     /// 引数は（犬種ID・毛色ID）。写真チップ（2026-12-01）で、友達側の
@@ -265,6 +281,50 @@ final class FriendStore {
         }
     }
 
+    // MARK: - ブロック
+
+    /// 友達をブロックする。友達関係はその場で解消し、相手はブロック一覧へ移る。
+    /// サーバー連携中はサービスへ転送する（サーバー側で関係の削除と
+    /// blocks への登録を行い、確定はスナップショットで戻ってくる）。
+    /// 手元の表示は先に切り替える（「見せない」と同じ流儀）。
+    func block(user: AppUser) {
+        let result = Self.applyingBlock(relations: relations, blocked: blockedUsers, user: user)
+        relations = result.relations
+        blockedUsers = result.blocked
+        if serverDriven {
+            serverBlockHandler?(user, true)
+        } else {
+            save()
+        }
+    }
+
+    /// ブロックを解除する。友達関係は戻らない（必要なら改めて申請する）。
+    func unblock(internalId: String) {
+        guard let user = blockedUsers.first(where: { $0.internalId == internalId }) else { return }
+        blockedUsers = Self.applyingUnblock(blocked: blockedUsers, internalId: internalId)
+        if serverDriven {
+            serverBlockHandler?(user, false)
+        } else {
+            save()
+        }
+    }
+
+    /// ブロックの純粋な状態遷移（単体テスト対象）：関係を全て取り除き、
+    /// ブロック一覧へ重複なく加える。
+    static func applyingBlock(relations: [FriendRelation], blocked: [AppUser],
+                              user: AppUser) -> (relations: [FriendRelation], blocked: [AppUser]) {
+        var newBlocked = blocked
+        if !newBlocked.contains(where: { $0.internalId == user.internalId }) {
+            newBlocked.append(user)
+        }
+        return (relations.filter { $0.user.internalId != user.internalId }, newBlocked)
+    }
+
+    /// 解除の純粋な状態遷移（単体テスト対象）
+    static func applyingUnblock(blocked: [AppUser], internalId: String) -> [AppUser] {
+        blocked.filter { $0.internalId != internalId }
+    }
+
     // MARK: - リセット
 
     /// 自分のIDを作り直し、友達関係を初期状態に戻す
@@ -272,6 +332,7 @@ final class FriendStore {
     func resetAll() {
         me = Self.makeSelf()
         relations = Self.seedRelations
+        blockedUsers = []
         save()
     }
 
@@ -288,6 +349,22 @@ final class FriendStore {
     private struct PersistedState: Codable {
         var me: AppUser
         var relations: [FriendRelation]
+        var blocked: [AppUser] = []
+
+        // blocked は P0-3 で追加した項目。追加前の保存ファイルにはキーが
+        // 無いので、欠けていたら空として読む（全体の読み込みを失敗させない）
+        init(me: AppUser, relations: [FriendRelation], blocked: [AppUser]) {
+            self.me = me
+            self.relations = relations
+            self.blocked = blocked
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            me = try container.decode(AppUser.self, forKey: .me)
+            relations = try container.decode([FriendRelation].self, forKey: .relations)
+            blocked = try container.decodeIfPresent([AppUser].self, forKey: .blocked) ?? []
+        }
     }
 
     /// 保存済みがあれば読み込む。読み込めたら true。
@@ -296,6 +373,7 @@ final class FriendStore {
               let decoded = try? JSONDecoder().decode(PersistedState.self, from: data)
         else { return false }
         me = decoded.me
+        blockedUsers = decoded.blocked
         #if DEBUG
         relations = decoded.relations
         #else
@@ -306,7 +384,7 @@ final class FriendStore {
 
     private func save() {
         guard persists else { return }
-        let state = PersistedState(me: me, relations: relations)
+        let state = PersistedState(me: me, relations: relations, blocked: blockedUsers)
         guard let data = try? JSONEncoder().encode(state) else { return }
         try? data.write(to: fileURL, options: .atomic)
     }

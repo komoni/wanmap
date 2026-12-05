@@ -23,6 +23,29 @@ final class FriendServiceTests: XCTestCase {
         XCTAssertEqual(FriendService.normalizeCode("wan-abc234"), "wan-abc234")
     }
 
+    func testBlockedUserは控えから相手情報を組み立てる() {
+        let user = FriendService.blockedUser(uid: "uid-blocked", data: [
+            "displayId": "wan-xyz789",
+            "displayName": "タロウ",
+            "dogName": "ジロ",
+            "dogBreedId": "shiba",
+            "dogColorId": "red",
+        ])
+        XCTAssertEqual(user.internalId, "uid-blocked")
+        XCTAssertEqual(user.appIssuedId, "wan-xyz789")
+        XCTAssertEqual(user.displayName, "タロウ")
+        XCTAssertEqual(user.dogName, "ジロ")
+        XCTAssertEqual(user.breedId, "shiba")
+        XCTAssertEqual(user.dogColorId, "red")
+    }
+
+    func testBlockedUserは控えが空でも組み立てられる() {
+        let user = FriendService.blockedUser(uid: "uid-only", data: [:])
+        XCTAssertEqual(user.internalId, "uid-only")
+        XCTAssertEqual(user.appIssuedId, "")
+        XCTAssertNil(user.dogName)
+    }
+
     func testProfileUserは犬の名前も拾う() {
         let user = FriendService.profileUser(uid: "uid-x", data: [
             "displayId": "wan-abc123",

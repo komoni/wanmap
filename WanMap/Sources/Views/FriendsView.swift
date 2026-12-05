@@ -33,6 +33,8 @@ struct FriendsView: View {
     @State private var showMyQR = false
     @State private var showQRAdd = false
     @State private var message: String?
+    /// ブロックの確認対象（破壊的操作のため確認を挟む）
+    @State private var blockTarget: AppUser?
     /// サーバー検索の状態（サインイン中だけ使う）
     @State private var serverSearch: ServerSearchState = .idle
 
@@ -63,6 +65,9 @@ struct FriendsView: View {
                     outgoingSection
                 }
                 friendsSection
+                if !friendStore.blockedUsers.isEmpty {
+                    blockedSection
+                }
                 // 完了メッセージは常にここへ出す（2026-12-05、CI run 172の
                 // フロー5失敗の修正）。以前は検索セクションの中にだけあり、
                 // P0-4で未サインイン時に検索を隠したことで、承認しても
@@ -95,6 +100,24 @@ struct FriendsView: View {
             }
             .sheet(isPresented: $showMyQR) { MyQRView() }
             .sheet(isPresented: $showQRAdd) { QRAddView() }
+            .confirmationDialog(
+                "ブロックしますか？",
+                isPresented: Binding(get: { blockTarget != nil },
+                                     set: { if !$0 { blockTarget = nil } }),
+                titleVisibility: .visible,
+                presenting: blockTarget
+            ) { user in
+                // 対象はアクションの引数（表示時点の控え）で確保し、ストア操作は
+                // 1回だけ行う。ダイアログは標準動作で閉じるため、ここでは
+                // blockTarget を書き換えない（SeriesDeletionDialog の E2 と同じ）
+                Button("ブロックする", role: .destructive) {
+                    friendStore.block(user: user)
+                    message = "\(friendDisplayName(user)) さんをブロックしました"
+                }
+                Button("キャンセル", role: .cancel) {}
+            } message: { user in
+                Text("\(friendDisplayName(user)) さんとは友達でなくなり、お互いに位置と予定が見えなくなります。設定の「ブロックした人」から解除できます。")
+            }
         }
     }
 
@@ -393,6 +416,29 @@ struct FriendsView: View {
                                                    internalId: relation.user.internalId))
                         .font(.caption)
                         .fixedSize()
+                    Button("ブロック", role: .destructive) {
+                        blockTarget = relation.user
+                    }
+                    .font(.caption)
+                    .buttonStyle(.bordered)
+                }
+            }
+        }
+    }
+
+    /// ブロックした人（解除はここでも設定でもできる。実データは同じ1か所）
+    private var blockedSection: some View {
+        Section("ブロックした人") {
+            ForEach(friendStore.blockedUsers) { user in
+                HStack {
+                    userRowLabel(user)
+                    Spacer()
+                    Button("解除") {
+                        friendStore.unblock(internalId: user.internalId)
+                        message = "\(friendDisplayName(user)) さんのブロックを解除しました"
+                    }
+                    .font(.caption)
+                    .buttonStyle(.bordered)
                 }
             }
         }
@@ -570,6 +616,42 @@ struct QRAddView: View {
         case .notFound:
             message = "そのIDの相手は見つかりませんでした"
         }
+    }
+}
+
+/// ブロックした人の一覧（設定の「プライバシー・安全」から開く）。
+/// 解除だけを行う画面で、実データは友達画面と同じ FriendStore の1か所。
+struct BlockedUsersView: View {
+    @Environment(FriendStore.self) private var friendStore
+    @Environment(BreedStore.self) private var breedStore
+
+    var body: some View {
+        List {
+            if friendStore.blockedUsers.isEmpty {
+                Text("ブロックした人はいません")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(friendStore.blockedUsers) { user in
+                HStack(spacing: 10) {
+                    BreedIconView(asset: breedStore.markerIconAsset(
+                        breedId: user.breedId, colorId: user.dogColorId), size: 36)
+                    Text(friendDisplayName(user))
+                    Spacer()
+                    Button("解除") {
+                        friendStore.unblock(internalId: user.internalId)
+                    }
+                    .font(.caption)
+                    .buttonStyle(.bordered)
+                }
+            }
+            Section {
+                Text("ブロックすると友達でなくなり、お互いに位置と予定が見えなくなります。解除しても友達には戻りません（必要なら改めて申請してください）。ブロックは友達画面の各行から行えます。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("ブロックした人")
     }
 }
 

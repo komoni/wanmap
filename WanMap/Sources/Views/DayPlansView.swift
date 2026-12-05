@@ -154,13 +154,13 @@ struct DayPlansView: View {
                     Text(plan.placeName.isEmpty ? "今ここ" : plan.placeName)
                         .font(.headline)
                         .lineLimit(1)
+                    // イベント予定の表現は記録だけに限定する（P0-3）。
+                    // 「募集」とだけ出すと参加できるように見えるため、
+                    // 募集・参加ができないことを明記した文言だけを使う
                     if plan.isEvent {
-                        Text("募集")
+                        Text("イベントの予定（募集・参加はできません）")
                             .font(.caption2)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(WanStyle.apricot.opacity(0.45))
-                            .clipShape(Capsule())
+                            .foregroundStyle(.secondary)
                     }
                 }
                 Text(subtitle(for: plan))
