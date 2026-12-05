@@ -55,6 +55,7 @@ struct InfoBannerView: View {
                 }
             }
         }
+        }
     }
 
     private var current: BannerItem {
