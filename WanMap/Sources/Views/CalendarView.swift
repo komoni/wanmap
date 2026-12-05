@@ -546,6 +546,12 @@ struct CalendarView: View {
         .background(themeStore.cardColor)
         .clipShape(RoundedRectangle(cornerRadius: WanStyle.cardRadius))
         .onTapGesture { daySelection = DaySelection(day: day) }
+        // ズーム遷移の source はアクセシビリティ修飾子より内側に置く
+        // （外側に置くと結合要素が作られず、識別子が日付数字の
+        // StaticText へ伝播して読み上げラベルが数字だけになる。
+        // CI run 176 の失敗で確定＝DEV_LESSONS 事例28）
+        .modifier(DayZoomSource(dayID: calendar.startOfDay(for: day),
+                                namespace: dayZoomNamespace))
         // UIテストが日セル自体を一意に掴むための識別子。
         // セル内の数字テキストは中身やOSの表現に左右され、ラベル検索が安定しないため
         .accessibilityIdentifier(dayCellIdentifier(day))
@@ -555,8 +561,6 @@ struct CalendarView: View {
         .accessibilityLabel(dayCellAccessibilityLabel(day: day, plans: dayPlans))
         .accessibilityHint("予定一覧が開きます")
         .accessibilityAddTraits(.isButton)
-        .modifier(DayZoomSource(dayID: calendar.startOfDay(for: day),
-                                namespace: dayZoomNamespace))
     }
 
     /// 予定チップの地色：自分の予定は設定で選んだチップ色、友達の予定は

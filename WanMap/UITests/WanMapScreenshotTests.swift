@@ -266,6 +266,15 @@ final class WanMapScreenshotTests: XCTestCase {
         XCTAssertTrue(breedLink.exists && breedLink.isHittable,
                       "「自分の犬」の犬種の行が見つかりませんでした")
         breedLink.tap()
+        // 設定シートの表示直後は、行が hittable でもタップが遷移に
+        // つながらないことがある（CI run 176 で実発生＝事例28）。
+        // 遷移しなければ少しスクロールしてから1回だけタップし直す
+        if !app.navigationBars["犬種を選ぶ"].waitForExistence(timeout: 5) {
+            app.swipeUp()
+            if breedLink.exists && breedLink.isHittable {
+                breedLink.tap()
+            }
+        }
         XCTAssertTrue(app.navigationBars["犬種を選ぶ"].waitForExistence(timeout: 15),
                       "犬種選択画面が開きませんでした")
         attachScreenshot("breed-picker-popularity")
