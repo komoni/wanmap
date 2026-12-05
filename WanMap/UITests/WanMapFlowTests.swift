@@ -127,7 +127,8 @@ final class WanMapFlowTests: XCTestCase {
 
     // MARK: - フロー2：「今ここ」のON/OFF
 
-    /// 地図タブで「今ここ」をタップ → 表示が「取消」に切り替わる → もう一度タップで戻る。
+    /// 地図タブで「今ここ」をタップ →（初回は説明アラートで「見せる」を押す）→
+    /// 表示が「今ここを終了」に切り替わる → もう一度タップで戻る（P0-1、2026-12-05）。
     /// 現在地はモック（-UITestingFlowData）。実GPSの挙動確認は TestFlight 段階で行う。
     func test02_presenceToggle() throws {
         launchAndSettleOnCalendar()
@@ -138,19 +139,27 @@ final class WanMapFlowTests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)
 
         let onButton = app.buttons["今ここ"]
-        let offButton = app.buttons["取消"]
+        let offButton = app.buttons["今ここを終了"]
         XCTAssertTrue(onButton.waitForExistence(timeout: 10),
                       "「今ここ」ボタンが見つかりませんでした")
+        // 押す前から公開範囲が分かること（未サインイン＝この端末だけ）
+        XCTAssertTrue(app.staticTexts["この端末だけ（友達には見えません）"].waitForExistence(timeout: 10),
+                      "押す前の公開範囲表示が見つかりませんでした")
 
         // モック現在地の到達がタップより遅れる場合があるため、表示が切り替わるまで
         // 最大3回までタップを試す（到達前のタップはステータス表示だけで無害）。
+        // 初回は説明アラート（P0-1）が出るので、「見せる」を押して先へ進める。
         var turnedOn = false
         for _ in 0..<3 where !turnedOn {
             onButton.tap()
+            let introButton = app.alerts.buttons["見せる"]
+            if introButton.waitForExistence(timeout: 2) {
+                introButton.tap()
+            }
             turnedOn = offButton.waitForExistence(timeout: 6)
         }
         XCTAssertTrue(turnedOn,
-                      "「今ここ」をタップしても表示が「取消」に切り替わりませんでした")
+                      "「今ここ」をタップしても表示が「今ここを終了」に切り替わりませんでした")
         // 発動中は右下に状態チップ（時刻・残り・ワープボタン）が出る
         XCTAssertTrue(app.staticTexts["今ここ発動中"].waitForExistence(timeout: 10),
                       "今ここ発動中のチップが表示されませんでした")
@@ -160,7 +169,7 @@ final class WanMapFlowTests: XCTestCase {
 
         offButton.tap()
         XCTAssertTrue(onButton.waitForExistence(timeout: 10),
-                      "取り消しても「今ここ」に戻りませんでした")
+                      "終了しても「今ここ」に戻りませんでした")
         attachScreenshot("flow02-presence-off")
     }
 

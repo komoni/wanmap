@@ -37,6 +37,7 @@ struct DogMapView: View {
     @Environment(AppearanceStore.self) private var appearanceStore
     @Environment(FeedbackService.self) private var feedback
     @Environment(FriendStore.self) private var friendStore
+    @Environment(AuthService.self) private var authService
     @Environment(BreedStore.self) private var breedStore
     @Environment(MarkerSettings.self) private var markerSettings
     @Environment(DogPhotoStore.self) private var dogPhotoStore
@@ -64,6 +65,9 @@ struct DogMapView: View {
     /// 未消費のまま2秒経ったら破棄する（画面外のピンが後から現れて落下しないように）。
     @State private var arrivalPlanID: UUID?
     @State private var arrivalTask: Task<Void, Never>?
+    /// 「今ここ」の初回説明を出したか（P0-1：初回だけ説明を出す）
+    @AppStorage("wanmap.presenceIntroSeen") private var presenceIntroSeen = false
+    @State private var showPresenceIntro = false
 
     // 日付ストリップの状態。selectedDate を書き換えるのは日付ボタンと年ジャンプだけ
     // （onAppear／onChange／タイマーは一切触らない＝選択が勝手に戻る経路が無い）。
@@ -313,6 +317,16 @@ struct DogMapView: View {
             if let coordinate = pendingPlaceCoordinate {
                 UserPlaceFormView(editing: nil, coordinate: coordinate)
             }
+        }
+        // 「今ここ」の初回説明（P0-1：初回だけ出す）
+        .alert("今ここについて", isPresented: $showPresenceIntro) {
+            Button("見せる") {
+                presenceIntroSeen = true
+                activatePresence()
+            }
+            Button("やめる", role: .cancel) {}
+        } message: {
+            Text(PresenceVisibility.introText(isSignedIn: authService.isSignedIn))
         }
     }
 
@@ -645,28 +659,51 @@ struct DogMapView: View {
         .padding(.horizontal, 8)
     }
 
-    /// 「今ここ」（取消に切替）ボタン。実機フィードバック第2ラウンド
+    /// 「今ここ」ボタン（P0-1、2026-12-05）。実機フィードバック第2ラウンド
     /// （2026-11-14）で上部バーから地図内の最下部へ移設した
-    /// （日付の上の余白の上に置く、という本人の指定）
+    /// （日付の上の余白の上に置く、という本人の指定）。
+    /// 押す前から公開範囲が分かるよう、ボタンのすぐ下に範囲表示を添える。
+    /// 発動中はボタンが「今ここを終了」（輪郭だけの控えめな表現）に変わり、
+    /// 主ボタンと誤って押し比べない形にする。
     private var presenceButton: some View {
-        Button {
-            togglePresence()
-        } label: {
+        VStack(spacing: 4) {
             if planStore.ownPresence == nil {
-                // 表示は「今ここ」の文字だけに簡素化（実機フィードバック
-                // 第3ラウンド項目3、2026-11-19。ピンと足跡の装飾は外した）
-                Text("今ここ")
-                    .frame(maxWidth: .infinity)
+                Button {
+                    togglePresence()
+                } label: {
+                    // 表示は「今ここ」の文字だけに簡素化（実機フィードバック
+                    // 第3ラウンド項目3、2026-11-19。ピンと足跡の装飾は外した）
+                    Text("今ここ")
+                        .frame(maxWidth: .infinity)
+                }
+                // 主ボタン表現（配色案の地色＋白文字＋押し心地）
+                .buttonStyle(WanPrimaryButtonStyle(fill: appearanceStore.primaryColor,
+                                                   horizontalPadding: 14, verticalPadding: 7))
+                .shadow(color: WanStyle.cocoa.opacity(0.3), radius: 3, x: 0, y: 1)
             } else {
-                Text("取消")
-                    .frame(maxWidth: .infinity)
+                Button {
+                    togglePresence()
+                } label: {
+                    Text("今ここを終了")
+                        .frame(maxWidth: .infinity)
+                }
+                // 終了は輪郭だけの控えめなボタンにする（P0-1）
+                .buttonStyle(WanOutlineButtonStyle())
+                .background(WanStyle.card.opacity(0.85),
+                            in: RoundedRectangle(cornerRadius: WanStyle.cardRadius))
             }
+            // 押す前・発動中のどちらでも、実際の共有範囲を操作付近で伝える
+            Text(planStore.ownPresence == nil
+                 ? PresenceVisibility.preActivationText(isSignedIn: authService.isSignedIn)
+                 : PresenceVisibility.activeText(isSignedIn: authService.isSignedIn))
+                .font(.caption2)
+                .foregroundStyle(WanStyle.cocoa)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 2)
+                .background(WanStyle.card.opacity(0.85), in: Capsule())
+                .multilineTextAlignment(.center)
         }
-        // 主ボタン表現（配色案の地色＋白文字＋押し心地）
-        .buttonStyle(WanPrimaryButtonStyle(fill: appearanceStore.primaryColor,
-                                           horizontalPadding: 14, verticalPadding: 7))
         .frame(maxWidth: 240)
-        .shadow(color: WanStyle.cocoa.opacity(0.3), radius: 3, x: 0, y: 1)
     }
 
     /// 「今ここ発動中」チップ（時間帯の右側）：押した時刻と残り時間、
@@ -680,6 +717,10 @@ struct DogMapView: View {
                     Text("今ここ発動中")
                         .font(.caption2.bold())
                     Text("\(Self.timeString(presence.createdAt))から・あと\(Self.remainingString(remaining))")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    // 発動中も実際の共有範囲が分かるようにする（P0-1）
+                    Text(PresenceVisibility.activeText(isSignedIn: authService.isSignedIn))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -1272,9 +1313,18 @@ struct DogMapView: View {
             planStore.clearOwnPresence()
             arrivalPlanID = nil
             arrivalTask?.cancel()
-            showStatus("今ここを消しました")
+            showStatus("今ここを終了しました")
             return
         }
+        // 初回だけ説明を出してから置く（P0-1）
+        if !presenceIntroSeen {
+            showPresenceIntro = true
+            return
+        }
+        activatePresence()
+    }
+
+    private func activatePresence() {
         if location.hideMode {
             feedback.error()
             showStatus("非表示モード中は置けません")
@@ -1282,7 +1332,16 @@ struct DogMapView: View {
         }
         guard let fix = location.currentFix else {
             feedback.error()
-            showStatus("現在地がまだ取れていません")
+            // 位置許可の案内はサインインの案内とは別に出す（P0-1）
+            switch location.authorizationStatus {
+            case .denied, .restricted:
+                showStatus("位置情報が許可されていません。iPhoneの設定 → BowWowNow → 位置情報から許可してください（サインインとは別の設定です）")
+            case .notDetermined:
+                location.requestPermissionAndStart()
+                showStatus("位置情報の許可が必要です（サインインとは別の手続きです）。許可すると置けるようになります")
+            default:
+                showStatus("現在地がまだ取れていません")
+            }
             return
         }
         // 場所名は付けない（人アイコンのみ）。自宅が出るのは本人が自分で置いた時だけ
@@ -1301,7 +1360,7 @@ struct DogMapView: View {
             }
             feedback.completion()
         }
-        showStatus("今ここを表示しました")
+        showStatus(PresenceVisibility.placedStatusText(isSignedIn: authService.isSignedIn))
     }
 
     /// 操作結果のメッセージは約3秒で自動的に消える（決定済み仕様）

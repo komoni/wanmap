@@ -84,6 +84,31 @@ struct WanPrimaryButtonStyle: ButtonStyle {
     }
 }
 
+/// 控えめなボタン（輪郭だけ・地色なし）。主ボタンと並ぶ場所で、
+/// 終了・取消のような「押させたくないが押せる」操作に使う（P0-1）。
+struct WanOutlineButtonStyle: ButtonStyle {
+    var stroke: Color = WanStyle.cocoa
+    var horizontalPadding: CGFloat = 14
+    var verticalPadding: CGFloat = 7
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .foregroundStyle(stroke)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, verticalPadding)
+            .background(
+                RoundedRectangle(cornerRadius: WanStyle.cardRadius)
+                    .stroke(stroke.opacity(0.55), lineWidth: 1)
+            )
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .animation(wanPressAnimation(isPressed: configuration.isPressed),
+                       value: configuration.isPressed)
+    }
+}
+
 extension View {
     /// アイコンボタンのタップ領域を最小44ptに広げる（見た目の大きさは変えない）
     func wanTapTarget() -> some View {
