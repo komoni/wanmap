@@ -1174,6 +1174,11 @@ struct DogMapView: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                 }
+                // SF Symbolだけのボタンの暗黙ラベルはロケールで変わり
+                // （jaでは「閉じる」になり設定シートの「閉じる」と衝突した。
+                // CI run 181・DEV_LESSONS事例31）、犬種ピッカーの前例に
+                // 合わせて明示ラベルを付ける
+                .accessibilityLabel("検索をクリア")
             }
         }
         // 全幅の灰色の帯はやめ、地図の上に浮く角丸カプセルにする

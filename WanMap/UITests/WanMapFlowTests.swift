@@ -1158,7 +1158,9 @@ final class WanMapFlowTests: XCTestCase {
         settingsButton.tap()
         XCTAssertTrue(app.navigationBars["設定"].waitForExistence(timeout: 15),
                       "設定画面が開きませんでした")
-        app.buttons["閉じる"].tap()
+        // 背後の地図検索欄にもボタンがあるため、設定シートのバー内に絞る
+        // （test11 の「キャンセル」と同じ形。CI run 181・DEV_LESSONS事例31）
+        app.navigationBars["設定"].buttons["閉じる"].tap()
         XCTAssertTrue(searchField.waitForExistence(timeout: 15),
                       "設定を閉じて地図へ戻れませんでした")
 
