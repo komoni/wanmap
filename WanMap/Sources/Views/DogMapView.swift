@@ -403,7 +403,7 @@ struct DogMapView: View {
                         || location.authorizationStatus == .restricted),
                       location.currentFix == nil, !didShowDeniedHint {
                 didShowDeniedHint = true
-                showStatus("位置情報が許可されていません（iPhoneの設定 → WanMap → 位置情報）")
+                showStatus("位置情報が許可されていません（iPhoneの設定 → BowWowNow → 位置情報）")
             }
         }
         .onChange(of: location.fixDate) { _, _ in

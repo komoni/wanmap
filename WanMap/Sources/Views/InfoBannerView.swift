@@ -23,8 +23,9 @@ struct InfoBannerView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack {
-            if !items.isEmpty {
+        // 告知が無い時は枠ごと出さない（仮置き文言・空の帯を残さない）
+        if !items.isEmpty {
+            ZStack {
                 HStack(spacing: 6) {
                     Image(systemName: current.systemImage)
                         .foregroundStyle(WanStyle.coral)
@@ -35,14 +36,13 @@ struct InfoBannerView: View {
                 .id(index)
                 .transition(.opacity)
             }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 50)
-        .background(
-            LinearGradient(colors: [WanStyle.apricot.opacity(0.6), WanStyle.apricot.opacity(0.25)],
-                           startPoint: .leading, endPoint: .trailing)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: WanStyle.smallRadius))
+            .frame(maxWidth: .infinity)
+            .frame(height: 50)
+            .background(
+                LinearGradient(colors: [WanStyle.apricot.opacity(0.6), WanStyle.apricot.opacity(0.25)],
+                               startPoint: .leading, endPoint: .trailing)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: WanStyle.smallRadius))
         .task {
             guard items.count > 1 else { return }
             while !Task.isCancelled {
@@ -61,8 +61,8 @@ struct InfoBannerView: View {
         items[min(index, items.count - 1)]
     }
 
-    /// 直近のイベント告知（最大2件）＋広告プレースホルダで枠の中身を組む。
-    /// イベントが無い時は告知枠のプレースホルダも流す。
+    /// 直近のイベント告知（最大2件）で枠の中身を組む。
+    /// 告知が無い時は空を返し、バナー自体を表示しない（仮置き文言は出さない）。
     static func items(upcomingEvents: [Plan]) -> [BannerItem] {
         var result: [BannerItem] = []
         let f = DateFormatter()
@@ -72,10 +72,6 @@ struct InfoBannerView: View {
             let place = plan.placeName.isEmpty ? "場所未定" : plan.placeName
             result.append(BannerItem(text: "\(f.string(from: plan.date)) \(place)でイベント（募集）",
                                      systemImage: "party.popper"))
-        }
-        result.append(BannerItem(text: "広告スペース", systemImage: "megaphone"))
-        if upcomingEvents.isEmpty {
-            result.append(BannerItem(text: "イベント告知スペース", systemImage: "calendar.badge.clock"))
         }
         return result
     }
