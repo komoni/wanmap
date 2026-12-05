@@ -63,6 +63,17 @@ struct FriendsView: View {
                     outgoingSection
                 }
                 friendsSection
+                // 完了メッセージは常にここへ出す（2026-12-05、CI run 172の
+                // フロー5失敗の修正）。以前は検索セクションの中にだけあり、
+                // P0-4で未サインイン時に検索を隠したことで、承認しても
+                // 完了表示が出る場所が無くなっていた
+                if let message {
+                    Section {
+                        Text(message)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 Section {
                     Text(serverMode
                          ? "友達機能はサーバーと連携しています。申請や承認は実際に相手へ届きます。位置と予定の共有は次の段階で有効になります。"
@@ -283,11 +294,6 @@ struct FriendsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            if let message {
-                Text(message)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
         }
     }
 
@@ -312,11 +318,6 @@ struct FriendsView: View {
                     }
                     .buttonStyle(.bordered)
                 }
-            }
-            if let message {
-                Text(message)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
         }
     }

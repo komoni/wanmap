@@ -66,10 +66,18 @@ final class FacilityStoreTests: XCTestCase {
 
     /// アプリ同梱の facilities.json が実際に読み込めていることの確認。
     /// ここが落ちる場合は「検索」ではなく「同梱データの読み込み」自体の問題（実機でも施設が0件になる重大不具合）。
-    func testBundledJSON_同梱データが読み込めてBamBoosが検索できる() {
-        let store = FacilityStore()
-        XCTAssertEqual(store.facilities.count, 798,
-                       "同梱JSONが読み込めていません（読み込み件数: \(store.facilities.count)）")
+    /// 件数は固定値で縛らない（2026-12-05、CI run 172の失敗の修正）：データ更新の
+    /// たびに腐るうえ、FacilityStore() はキャッシュ→同梱の順に読むため、配信更新が
+    /// 先に届いた環境では同梱件数と一致しない。同梱JSONそのものを直接デコードし、
+    /// 件数フィールドとの整合と検索だけを固定する。
+    func testBundledJSON_同梱データが読み込めてBamBoosが検索できる() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "facilities", withExtension: "json"),
+                                "同梱JSON（facilities.json）がバンドルにありません")
+        let dataset = try JSONDecoder().decode(FacilityDataset.self, from: Data(contentsOf: url))
+        XCTAssertFalse(dataset.facilities.isEmpty, "同梱JSONの施設が0件です")
+        XCTAssertEqual(dataset.facilities.count, dataset.count,
+                       "同梱JSONの件数フィールドと実件数が一致しません")
+        let store = FacilityStore(facilities: dataset.facilities, version: dataset.version)
         XCTAssertTrue(store.search("b").contains { $0.name == "BamBoo's" })
     }
 }
