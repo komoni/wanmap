@@ -45,6 +45,23 @@ enum MapViewport {
         return fittingRegion(points: [userCoordinate] + nearest)
     }
 
+    /// 日本の中心付近（フォールバック範囲の基準点）
+    static let fallbackCenter = CLLocationCoordinate2D(latitude: 36.5, longitude: 138.0)
+
+    /// 現在地が無い時の初期範囲（round2 P0-3）：日本全体は出さず、
+    /// 基準点から最寄りの施設数件が入る都市単位の範囲にする。
+    /// 施設が1件も無い時だけ、基準点中心の都市単位の範囲を返す。
+    static func fallbackRegion(facilityCoordinates: [CLLocationCoordinate2D]) -> MKCoordinateRegion {
+        let nearest = nearestCoordinates(to: fallbackCenter, from: facilityCoordinates,
+                                         count: initialFacilityCount)
+        guard !nearest.isEmpty, let region = fittingRegion(points: nearest) else {
+            return MKCoordinateRegion(
+                center: fallbackCenter,
+                span: MKCoordinateSpan(latitudeDelta: 0.35, longitudeDelta: 0.35))
+        }
+        return region
+    }
+
     /// 「近くの施設を探す」用：基準点（現在地が無ければ表示中心）から
     /// 最寄りの施設数件が入る範囲。施設が無ければ nil。
     static func nearbyRegion(around origin: CLLocationCoordinate2D,

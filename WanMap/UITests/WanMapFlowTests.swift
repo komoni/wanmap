@@ -1297,6 +1297,29 @@ final class WanMapFlowTests: XCTestCase {
                       "カレンダーに戻れませんでした")
     }
 
+    // MARK: - フロー18：今日のセルの「＋N件」（round2 P0-2）
+
+    /// 今日のセルで予定が3件以上ある時、隠れた件数「＋N件」が見えること。
+    /// シードの今日は4件（チップ2件＋残り2件）で固定してある。
+    func test18_todayCellShowsOverflowCount() throws {
+        launchAndSettleOnCalendar()
+        let comps = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        let identifier = String(format: "calendarDayCell-%04d-%02d-%02d",
+                                comps.year ?? 0, comps.month ?? 0, comps.day ?? 0)
+        let cell = app.otherElements[identifier].exists
+            ? app.otherElements[identifier] : app.buttons[identifier]
+        XCTAssertTrue(cell.waitForExistence(timeout: 10),
+                      "今日のセルが見つかりませんでした")
+        // セルの読み上げラベルに「予定4件」と「ほか2件」が入っていること
+        XCTAssertTrue(cell.label.contains("予定4件"),
+                      "今日のセルの予定件数が読み上げに入っていません: \(cell.label)")
+        XCTAssertTrue(cell.label.contains("ほか2件"),
+                      "今日のセルで隠れた件数が伝わりません: \(cell.label)")
+        // 視覚表示の「＋2件」テキストも存在すること
+        XCTAssertTrue(app.staticTexts["＋2件"].waitForExistence(timeout: 10),
+                      "今日のセルに「＋2件」が表示されませんでした")
+    }
+
     // MARK: - 共通処理
 
     /// シード付きで起動し、カレンダー表示で落ち着かせる（画面撮影側と同じ手順）
@@ -1315,19 +1338,18 @@ final class WanMapFlowTests: XCTestCase {
     }
 
     /// 今日のセルをタップして日別予定シートを開く。
-    /// 今日セルには小さな肉球（🐾）が付くので、その中心座標でタップして
-    /// セル全体のタップ判定に乗せる。見つからなければシード予定のチップ経由。
+    /// セルは日セル専用識別子（calendarDayCell-yyyy-MM-dd）で掴む
+    /// （round2 P0-2／P0-4で肉球が SF Symbol 化し、チップから場所名が
+    /// 無くなったため、旧来の 🐾／場所名チップ経由は使わない）。
     private func openTodayDayPlans() {
-        let paw = app.staticTexts["🐾"]
-        if paw.waitForExistence(timeout: 10) {
-            paw.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        } else {
-            let chip = app.staticTexts.matching(
-                NSPredicate(format: "label BEGINSWITH 'SK'")).firstMatch
-            XCTAssertTrue(chip.waitForExistence(timeout: 10),
-                          "今日のセルが見つかりませんでした")
-            chip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        }
+        let comps = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        let identifier = String(format: "calendarDayCell-%04d-%02d-%02d",
+                                comps.year ?? 0, comps.month ?? 0, comps.day ?? 0)
+        let cell = app.otherElements[identifier].exists
+            ? app.otherElements[identifier] : app.buttons[identifier]
+        XCTAssertTrue(cell.waitForExistence(timeout: 10),
+                      "今日のセルが見つかりませんでした")
+        cell.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         // 日別予定シートのタイトルは「M月d日（E）」形式。画面撮影側と同じ判定
         // （「月」と「日」を両方含むテキストはカレンダー画面側には無い）。
         let dayTitle = app.staticTexts.matching(

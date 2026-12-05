@@ -61,6 +61,23 @@ final class MapViewportTests: XCTestCase {
         XCTAssertNil(MapViewport.nearbyRegion(around: user, facilityCoordinates: []))
     }
 
+    // MARK: - round2 P0-3（現在地が無い時のフォールバック範囲）
+
+    func testフォールバック範囲は日本全体にならず最寄り施設を含む() {
+        // 基準点（日本の中心付近）から見て近い施設と遠い施設を混ぜる
+        let facilities = [coord(36.6, 138.1), coord(36.7, 138.2), coord(43.0, 141.0)]
+        let region = MapViewport.fallbackRegion(facilityCoordinates: facilities)
+        XCTAssertLessThan(region.span.latitudeDelta, 2.5)
+        XCTAssertTrue(MapViewport.region(region, contains: coord(36.6, 138.1)))
+        XCTAssertFalse(MapViewport.region(region, contains: coord(43.0, 141.0)))
+    }
+
+    func testフォールバック範囲は施設が無くても都市単位の幅になる() {
+        let region = MapViewport.fallbackRegion(facilityCoordinates: [])
+        XCTAssertLessThanOrEqual(region.span.latitudeDelta, 0.35)
+        XCTAssertEqual(region.center.latitude, 36.5, accuracy: 0.0001)
+    }
+
     func test範囲内の件数を数えられる() {
         let region = MKCoordinateRegion(
             center: user,

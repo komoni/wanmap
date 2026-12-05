@@ -58,6 +58,8 @@ struct DogMapView: View {
     @State private var showSettings = false
     @State private var isZoomedIn = false
     @State private var didCenterInitially = false
+    /// 現在地が無い時のフォールバック範囲を初期表示へ当てたか（round2 P0-3）
+    @State private var didApplyMapFallback = false
     /// 地図の方位（コンパス表示用）。カメラ確定時に取り込む
     @State private var mapHeading: Double = 0
     /// 位置情報が拒否されている時の案内を出したか（地図を開くたびには出さない）
@@ -423,20 +425,28 @@ struct DogMapView: View {
             requestClusterReload()
         }
         .onAppear {
-            // 初回表示だけ現在地へ寄せる（取れていなければ日本全体のまま。
-            // 遅れて取れた場合は下の fixDate の onChange が初回だけ寄せる）
+            // 初回表示だけ現在地へ寄せる（遅れて取れた場合は下の fixDate の
+            // onChange が初回だけ寄せる）
             if !didCenterInitially, let fix = location.currentFix {
                 centerInitially(on: fix.coordinate)
                 didCenterInitially = true
+            } else if !didCenterInitially, !didApplyMapFallback {
+                // 現在地が無い時の初期表示は日本全体にしない（round2 P0-3）。
+                // 最寄り施設が入る都市単位の範囲へ寄せ、現在地が取れたら
+                // 初回寄せ（fixDate の onChange）が上書きする
+                let region = MapViewport.fallbackRegion(
+                    facilityCoordinates: pinnedFacilities.compactMap(\.coordinate))
+                currentRegion = region
+                position = .region(region)
+                didApplyMapFallback = true
+                requestClusterReload()
             }
-            // 許可まわりの保険（実機フィードバック「GPSが取れていない」への対応）：
-            // 未決定なら地図を開いた時点でも依頼し直し、拒否されている場合は
-            // 設定への案内を一度だけ出す
-            if location.authorizationStatus == .notDetermined {
-                location.requestPermissionAndStart()
-            } else if (location.authorizationStatus == .denied
-                        || location.authorizationStatus == .restricted),
-                      location.currentFix == nil, !didShowDeniedHint {
+            // 許可要求は起動・表示のタイミングでは出さない（round2 P0-3：
+            // 「現在地へ」「今ここ」の明示操作時に寄せる）。拒否されている
+            // 場合は設定への案内を一度だけ出す
+            if (location.authorizationStatus == .denied
+                    || location.authorizationStatus == .restricted),
+                  location.currentFix == nil, !didShowDeniedHint {
                 didShowDeniedHint = true
                 showStatus("位置情報が許可されていません（iPhoneの設定 → BowWowNow → 位置情報）")
             }
@@ -708,9 +718,11 @@ struct DogMapView: View {
                     Text("今ここを終了")
                         .frame(maxWidth: .infinity)
                 }
-                // 終了は輪郭だけの控えめなボタンにする（P0-1）
-                .buttonStyle(WanOutlineButtonStyle())
-                .background(WanStyle.card.opacity(0.85),
+                // 終了は輪郭だけの控えめなボタンにする（P0-1）。ただし
+                // 見落とさないよう、輪郭は強調色で太くし、地は不透明にする
+                // （round2 条件付きP0 C-1：終了ボタンの視認性）
+                .buttonStyle(WanOutlineButtonStyle(stroke: WanStyle.coral))
+                .background(WanStyle.card,
                             in: RoundedRectangle(cornerRadius: WanStyle.cardRadius))
             }
             // 押す前・発動中のどちらでも、実際の共有範囲を操作付近で伝える
@@ -897,6 +909,15 @@ struct DogMapView: View {
     private var mapNotices: some View {
         VStack {
             VStack(spacing: 6) {
+                if location.currentFix == nil {
+                    // 現在地が無い時の初期表示の説明（round2 P0-3）
+                    Text("現在地を使うと近くの施設に合わせます")
+                        .font(.caption2)
+                        .foregroundStyle(WanStyle.cocoa)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(WanStyle.card.opacity(0.85), in: Capsule())
+                }
                 if visibleFacilityCount == 0 {
                     VStack(spacing: 6) {
                         Text("この範囲に表示できる施設はありません")
@@ -1385,6 +1406,10 @@ struct DogMapView: View {
             if let fix = location.currentFix {
                 center(on: fix.coordinate)
                 didCenterInitially = true
+            } else if location.authorizationStatus == .notDetermined {
+                // 許可要求はこの明示操作の時だけ出す（round2 P0-3）
+                location.requestPermissionAndStart()
+                showStatus("位置情報を許可すると、現在地へ移動できます")
             } else {
                 showStatus("現在地がまだ取れていません")
             }
@@ -1720,8 +1745,10 @@ private struct FloatingPlanMarker: View {
 extension MapCameraPosition {
     /// 現在地が取れない時のフォールバック（日本全体）。初回表示の時だけ使う。
     static var japanFallback: MapCameraPosition {
+        // 初期表示の仮置き。幅は都市単位に抑え（round2 P0-3）、実範囲は
+        // onAppear のフォールバック／現在地の初回寄せで決まる
         .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 36.5, longitude: 138.0),
-                                   span: MKCoordinateSpan(latitudeDelta: 12, longitudeDelta: 12)))
+                                   span: MKCoordinateSpan(latitudeDelta: 0.5, longitudeDelta: 0.5)))
     }
 }
 

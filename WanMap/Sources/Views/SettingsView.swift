@@ -169,7 +169,16 @@ struct SettingsView: View {
                         }
                         .accessibilityIdentifier("dogPhotoClearButton")
                     }
-                    Text("写真を設定すると、地図の表示を「写真」にした時、あなたの犬の写真がチップに表示されます。友達の地図でも、あなたの写真が表示されます。")
+                    // 写真が見える条件は「自分の地図」と「友達の地図」で分けて書く
+                    // （round2 P0-9：条件なしに「友達の地図でも表示されます」と
+                    // 書かれていて、未サインインでも公開されるように読めた。
+                    // 対象が犬の写真であることも明示する）
+                    Text("写真を設定すると、地図の表示を「写真」にした時、自分の地図でこの犬の写真がチップに表示されます。友達の地図にこの犬の写真が表示されるのは、サインインして友達と共有している時だけです。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(authService.isSignedIn
+                         ? "現在はサインイン中のため、友達の地図にもこの犬の写真が表示されます。"
+                         : "現在はサインインしていないため、友達の地図には表示されません。後からサインインすると、その時点から友達の地図にも表示されるようになります。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     HStack {
@@ -255,7 +264,7 @@ struct SettingsView: View {
                         }
                     }
                     .accessibilityIdentifier("appThemePicker")
-                    Picker("ボタンの色", selection: $appearanceStore.buttonVariant) {
+                    Picker("強調色", selection: $appearanceStore.buttonVariant) {
                         ForEach(AppearanceStore.ButtonVariant.allCases, id: \.self) { variant in
                             Text(variant.displayName).tag(variant)
                         }
@@ -268,7 +277,7 @@ struct SettingsView: View {
                 } header: {
                     Text("見た目")
                 } footer: {
-                    Text("テーマはカレンダー画面の配色をまとめて切り替えます（地図など他の画面は今の配色のままです）。「ボタンの色」はテーマがパステルの時に効きます。")
+                    Text("テーマはカレンダー画面の配色をまとめて切り替えます（地図など他の画面は今の配色のままです）。「強調色」はテーマがパステルの時に、今日ボタン・矢印・ヘッダーのアイコン・今日の丸・＋ボタン・選択中のタブ・月の見出しに効きます。ダーク／クールではテーマ側の強調色を使います。")
                 }
 
                 Section {

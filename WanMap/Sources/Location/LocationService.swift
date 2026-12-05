@@ -70,6 +70,16 @@ final class LocationService {
         }
     }
 
+    /// 許可を新たに求めず、許可済みの時だけ継続取得を始める。
+    /// 起動時はこちらを使い、許可ダイアログは本人が「現在地へ」や
+    /// 「今ここ」を押した時だけ出す（round2 P0-3／dot指摘：
+    /// 許可要求は明示操作の時に寄せる。許可済みなら許可状態の監視側が
+    /// 自動で取得を始めるため、通常はこれで足りる）
+    func startIfAuthorized() {
+        guard !hideMode else { return }
+        startMonitoring()
+    }
+
     func stop() {
         continuousTask?.cancel()
         continuousTask = nil

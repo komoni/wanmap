@@ -38,6 +38,14 @@ enum SeedData {
             plan(person: "ユイ", dog: "モモ", place: "SKドッグラン",
                  lat: skRun.lat, lng: skRun.lng, date: today,
                  band: .morning, level: .going),
+            // 今日の追加分（round2 P0-2の検証用）：今日の予定が4件になり、
+            // セルではチップ2件＋「＋2件」が必ず出る状態にする
+            plan(person: "シン", dog: "コタロウ", place: "ドッグウィズ",
+                 lat: dogWith.lat, lng: dogWith.lng, date: today,
+                 band: .noon, level: .going),
+            plan(person: "ミサキ", dog: "ハル", place: "season's",
+                 lat: seasons.lat, lng: seasons.lng, date: today,
+                 band: .night, level: .probably),
             // 直近の土曜：SKドッグランでモモとコタロウが重なる
             plan(person: "ユイ", dog: "モモ", place: "SKドッグラン",
                  lat: skRun.lat, lng: skRun.lng, date: day(offsetFromToday: saturdayOffset),
