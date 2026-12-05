@@ -110,6 +110,38 @@ final class ThemeStoreTests: XCTestCase {
         XCTAssertEqual(reloaded.appTheme, .pastel)
     }
 
+    // MARK: - round2 P0-1（ダークのタブバー・チップ・ギンガム）
+
+    func testDark_タブバーの地はテーマの暗い地になる() {
+        let store = ThemeStore(defaults: defaults)
+        store.appTheme = .dark
+        assertColor(store.tabBarBackgroundColor, hex: 0x2B2624)
+        store.appTheme = .pastel
+        assertColor(store.tabBarBackgroundColor, hex: 0xFFF8EF)
+    }
+
+    func testDark_チップは暗い版の地と明色の文字になる() {
+        let store = ThemeStore(defaults: defaults)
+        store.appTheme = .dark
+        // 既定ラベンダーのダーク版
+        assertColor(store.chipBackgroundColor, hex: 0x4E4568)
+        assertColor(store.chipTextColor, hex: 0xF3EAE2)
+        store.selectChipColor(id: "sky")
+        assertColor(store.chipBackgroundColor, hex: 0x2E4258)
+        // パステルに戻すと従来の明るいチップ＋ココア文字
+        store.appTheme = .pastel
+        assertColor(store.chipBackgroundColor, hex: 0xC7DEF0)
+        assertColor(store.chipTextColor, hex: 0x533E38)
+    }
+
+    func testDark_ギンガムの縞は弱くなる() {
+        let store = ThemeStore(defaults: defaults)
+        XCTAssertEqual(store.ginghamStripeOpacity, 0.38, accuracy: 0.001)
+        store.appTheme = .dark
+        XCTAssertLessThan(store.ginghamStripeOpacity, 0.38)
+        assertColor(store.ginghamStripeColor, hex: 0x8A7A6E)
+    }
+
     // MARK: - ヘルパー
 
     private func assertColor(_ color: Color, hex: UInt32, file: StaticString = #filePath, line: UInt = #line) {

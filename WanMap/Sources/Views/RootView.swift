@@ -141,6 +141,14 @@ struct RootView: View {
             }
             .offset(x: effectiveCurtainOffset)
             .simultaneousGesture(curtainGesture)
+            // タブバーの地と選択色をテーマ／強調色トークンに合わせる
+            // （round2 P0-1／P0-7：ダークで地が明るい灰色のまま残り、
+            // 白系の文字・アイコンが読めなかった。選択中は強調色、
+            // 地はテーマのタブバー地色にする）
+            .toolbarBackground(themeStore.tabBarBackgroundColor, for: .tabBar)
+            .toolbarBackground(.visible, for: .tabBar)
+            .toolbarColorScheme(themeStore.appTheme == .dark ? .dark : .light, for: .tabBar)
+            .environment(\.wanCurtainActive, effectiveCurtainOffset != 0)
 
             // アカウント削除の再開ゲート（単位2-7）：削除の途中状態が
             // サーバーに残っていたら、通常画面の上から再開画面で覆い、
@@ -151,7 +159,8 @@ struct RootView: View {
                 }
             }
         }
-        .tint(WanStyle.coral)
+        .tint(themeStore.appTheme == .pastel
+              ? appearanceStore.primaryColor : themeStore.accentColor)
         .environment(facilityStore)
         .environment(userPlaceStore)
         .environment(planStore)
@@ -175,7 +184,9 @@ struct RootView: View {
             // 「今ここ」は位置情報で自動的には動かさない（フェーズQレビュー R7）。
             // 配置・置き直しは本人が地図の「今ここ」ボタンを押した時だけ。
             // そのため LocationService.onLocationFix は PlanStore へ繋がない。
-            location.requestPermissionAndStart()
+            // 起動時は許可を求めない（round2 P0-3）。許可済みなら取得を始め、
+            // 未決定の許可ダイアログは「現在地へ」「今ここ」の明示操作時に出す
+            location.startIfAuthorized()
             #if DEBUG
             // UIフローテスト専用：モック現在地（ドッグウィズ付近）を1回流し込む。
             // 監視開始後に流れるよう少し待ってから emit する。
@@ -244,14 +255,23 @@ struct RootView: View {
     /// 画面幅（タブの中身は全幅なので画面幅と一致する）
     private var curtainWidth: CGFloat { UIScreen.main.bounds.width }
 
-    /// 左方向スワイプ（次へ）で後ろに出るラベル。無い方向へはスライドしない
-    private var curtainNextLabel: String? {
-        selectedTab == .calendar ? "地図へ移動 >>" : nil
+    /// カーテンの案内（行き先＋操作）。半角の ">>" は仮置きに見えるため
+    /// SF Symbols のシェブロンに置き換える（round2 P0-8）
+    private struct CurtainGuide {
+        let destination: String
+        let icon: String
     }
 
-    /// 右方向スワイプ（前へ）で後ろに出るラベル
-    private var curtainPreviousLabel: String? {
-        selectedTab == .map ? "<< カレンダーへ移動" : nil
+    /// 左方向スワイプ（次へ）で後ろに出る案内。無い方向へはスライドしない
+    private var curtainNextGuide: CurtainGuide? {
+        selectedTab == .calendar
+            ? CurtainGuide(destination: "地図へ", icon: "chevron.right.2") : nil
+    }
+
+    /// 右方向スワイプ（前へ）で後ろに出る案内
+    private var curtainPreviousGuide: CurtainGuide? {
+        selectedTab == .map
+            ? CurtainGuide(destination: "カレンダーへ", icon: "chevron.left.2") : nil
     }
 
     /// 地図タブでは端ゾーン開始のドラッグだけを対象にする（地図パンと競合回避）
@@ -278,15 +298,18 @@ struct RootView: View {
     @ViewBuilder
     private func curtainBackdrop(offset: CGFloat) -> some View {
         ZStack {
-            WanStyle.canvas
-            if offset < 0, let label = curtainNextLabel {
+            // 背景はセーフエリアの外（上下）まで同じ地色で塗る
+            // （round2 P0-8：プレビュー面の上下に白い帯が出て
+            // 描画の継ぎ目に見えた）
+            WanStyle.canvas.ignoresSafeArea()
+            if offset < 0, let guide = curtainNextGuide {
                 HStack {
                     Spacer()
-                    curtainPanel(label: label)
+                    curtainPanel(guide: guide, shadowX: -6)
                 }
-            } else if offset > 0, let label = curtainPreviousLabel {
+            } else if offset > 0, let guide = curtainPreviousGuide {
                 HStack {
-                    curtainPanel(label: label)
+                    curtainPanel(guide: guide, shadowX: 6)
                     Spacer()
                 }
             }
@@ -295,7 +318,7 @@ struct RootView: View {
         .accessibilityHidden(true)
     }
 
-    private func curtainPanel(label: String) -> some View {
+    private func curtainPanel(guide: CurtainGuide, shadowX: CGFloat) -> some View {
         VStack(spacing: 10) {
             if let dino = Self.curtainDinoImage {
                 Image(uiImage: dino)
@@ -303,11 +326,22 @@ struct RootView: View {
                     .scaledToFit()
                     .frame(height: 170)
             }
-            Text(label)
-                .font(.title3.bold())
-                .foregroundStyle(WanStyle.cocoa)
+            HStack(spacing: 6) {
+                Text(guide.destination)
+                    .font(.title3.bold())
+                Image(systemName: guide.icon)
+                    .font(.title3.bold())
+            }
+            .foregroundStyle(WanStyle.cocoa)
+            // 行き先と操作は分けて短く書く（round2 P0-8）
+            Text("そのままスワイプで切り替え")
+                .font(.caption)
+                .foregroundStyle(WanStyle.cocoa.opacity(0.75))
         }
         .frame(width: curtainWidth * 0.55)
+        // パネルの縁に柔らかい影を付け、面の境界を分かるようにする
+        .background(WanStyle.canvas)
+        .shadow(color: WanStyle.cocoa.opacity(0.25), radius: 12, x: shadowX, y: 0)
     }
 
     /// 現在の画面そのものを指でスライドさせるドラッグ。半分程度スライドしたら
@@ -344,8 +378,8 @@ struct RootView: View {
                 }
                 guard curtainLock == .horizontal else { return }
                 var proposed = dx
-                if proposed < 0, curtainNextLabel == nil { proposed = 0 }
-                if proposed > 0, curtainPreviousLabel == nil { proposed = 0 }
+                if proposed < 0, curtainNextGuide == nil { proposed = 0 }
+                if proposed > 0, curtainPreviousGuide == nil { proposed = 0 }
                 if curtainEdgeOnly {
                     // 地図：左端開始は右方向だけ、右端開始は左方向だけ
                     let startX = value.startLocation.x
@@ -369,8 +403,8 @@ struct RootView: View {
                         if dx > 0, startX > Self.curtainEdgeWidth { return }
                         if dx < 0, startX < width - Self.curtainEdgeWidth { return }
                     }
-                    if dx < 0, curtainNextLabel != nil { moveTab(by: 1) }
-                    if dx > 0, curtainPreviousLabel != nil { moveTab(by: -1) }
+                    if dx < 0, curtainNextGuide != nil { moveTab(by: 1) }
+                    if dx > 0, curtainPreviousGuide != nil { moveTab(by: -1) }
                     return
                 }
                 guard wasHorizontal, offset != 0 else {
@@ -415,3 +449,18 @@ enum AppTab: Hashable {
 /// 本人の決定：イベント（募集）は入口ごと隠す）。予定データの isEvent は
 /// 互換のために残すが、出す入口（フォームの選択肢・ヘッダーのアイコン・
 /// 一覧画面）は全て外してある。
+
+// MARK: - カーテン表示中の環境値（round2 P0-8）
+
+private struct WanCurtainActiveKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// カーテンのプレビュー（タブがスライドして背面が見えている）状態か。
+    /// カレンダー側の装飾フッターを隠すために使う
+    var wanCurtainActive: Bool {
+        get { self[WanCurtainActiveKey.self] }
+        set { self[WanCurtainActiveKey.self] = newValue }
+    }
+}

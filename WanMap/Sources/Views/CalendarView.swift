@@ -62,6 +62,26 @@ struct CalendarView: View {
     /// （月タイトル横の装飾は不要との判断）。画像ファイル自体は将来の再利用に
     /// 備えてバンドルに残してある（同梱の回帰ガードは HuskyFaceResourceTests）。
 
+    /// 強調色トークン（round2 P0-7）：今日ボタン・矢印・ヘッダーアイコン・
+    /// 今日の丸・＋ボタン・月の見出し・曜日の色は全てこの1色に揃える。
+    /// パステルでは「強調色（旧・ボタンの色）」の選択が効き、ダーク／クールでは
+    /// テーマ側のアクセントを使う。
+    private var effectiveAccent: Color {
+        themeStore.appTheme == .pastel
+            ? appearanceStore.primaryColor : themeStore.accentColor
+    }
+
+    /// ヘッダーアイコンの色。ダークでは強調色が暗い地で沈むため白を使う
+    /// （従来の headerIconColor の判断を維持し、それ以外は強調色トークンに従う）
+    private var headerAccentColor: Color {
+        themeStore.appTheme == .dark ? themeStore.headerIconColor : effectiveAccent
+    }
+
+    /// カーテンのプレビュー表示中か（RootView が環境値で伝える）。
+    /// プレビュー中はカレンダー側の恐竜ハスキーを隠す（round2 P0-8：
+    /// 同じ絵が2回映るのを避ける）
+    @Environment(\.wanCurtainActive) private var curtainActive
+
     /// 日（startOfDay）→ その日の予定。月表示・年表示の両方で使う
     private var plansByDay: [Date: [Plan]] {
         Dictionary(grouping: planStore.activePlans) { calendar.startOfDay(for: $0.date) }
@@ -94,7 +114,15 @@ struct CalendarView: View {
                         // は当面残置する
                         ZStack(alignment: .bottom) {
                             monthBlocks
-                            DecorationFooterView(stage: .full, height: 72)
+                            // フッターはセルの上に半透明で重ねず、地色で
+                            // 不透明な帯として置く（round2 P0-5：ハスキーと
+                            // 帯が次月のセルに重なって日付が隠れる問題）。
+                            // 高さも 56〜64pt の範囲に抑える。
+                            // カーテンのプレビュー中は隠す（round2 P0-8）
+                            if !curtainActive {
+                                DecorationFooterView(stage: .full, height: 64)
+                                    .background(themeStore.canvasColor)
+                            }
                         }
                         .overlay(alignment: .bottomTrailing) {
                             addPlanFloatingButton
@@ -152,9 +180,9 @@ struct CalendarView: View {
                 VStack(spacing: 2) {
                     HStack(spacing: 2) {
                         todayButton
-                        Spacer(minLength: 0)
+                        Spacer(minLength: 8)
                         monthNavCluster(compact: false)
-                        Spacer(minLength: 0)
+                        Spacer(minLength: 8)
                         monthYearPicker(width: 84)
                     }
                     HStack(spacing: 8) {
@@ -166,21 +194,27 @@ struct CalendarView: View {
             } else {
                 HStack(spacing: 0) {
                     todayButton
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 8)
                     monthNavCluster(compact: true)
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 8)
                     monthYearPicker(width: 56)
                     auxButtons(compact: true)
                 }
                 .padding(.horizontal, 4)
             }
         }
+        // ヘッダーカードの幅は月によって変えない（round2 P0-6）：
+        // 左右余白は外側の 12pt で固定し、カード自体は常に全幅にする。
+        // タイトルが長い月はタイトル側が最小縮小率まで縮んで1行に収まる
+        .frame(maxWidth: .infinity)
         .padding(.vertical, 4)
         .background {
             if reduceTransparency {
                 themeStore.canvasColor
             } else {
-                GinghamBand(base: themeStore.cardColor)
+                GinghamBand(base: themeStore.cardColor,
+                            stripe: themeStore.ginghamStripeColor,
+                            stripeOpacity: themeStore.ginghamStripeOpacity)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 14))
@@ -191,8 +225,7 @@ struct CalendarView: View {
     private var todayButton: some View {
         Button("今日") { setMonth(Date()); showYear = false }
             .buttonStyle(WanPrimaryButtonStyle(
-                fill: themeStore.appTheme == .pastel
-                    ? appearanceStore.primaryColor : themeStore.accentColor,
+                fill: effectiveAccent,
                 horizontalPadding: 8, verticalPadding: 6))
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
@@ -210,7 +243,7 @@ struct CalendarView: View {
                 .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(Color.white)
                 .frame(width: 56, height: 56)
-                .background(WanStyle.coral, in: Circle())
+                .background(effectiveAccent, in: Circle())
                 .shadow(color: WanStyle.cocoa.opacity(0.35), radius: 4, x: 0, y: 2)
         }
         .buttonStyle(WanPressButtonStyle())
@@ -237,7 +270,7 @@ struct CalendarView: View {
             Button { shift(by: -1) } label: {
                 Image(systemName: "chevron.left")
                     .font(.system(size: compact ? 23 : 26))
-                    .foregroundStyle(themeStore.headerIconColor)
+                    .foregroundStyle(headerAccentColor)
             }
             .buttonStyle(WanPressButtonStyle())
             .modifier(HeaderTapTarget(compact: compact))
@@ -248,6 +281,7 @@ struct CalendarView: View {
                     .font(.system(size: compact ? 23 : 26, weight: .semibold))
                     .foregroundStyle(themeStore.dayTextColor)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .fixedSize(horizontal: true, vertical: false)
             }
             .buttonStyle(WanPressButtonStyle())
@@ -257,7 +291,7 @@ struct CalendarView: View {
             Button { shift(by: 1) } label: {
                 Image(systemName: "chevron.right")
                     .font(.system(size: compact ? 23 : 26))
-                    .foregroundStyle(themeStore.headerIconColor)
+                    .foregroundStyle(headerAccentColor)
             }
             .buttonStyle(WanPressButtonStyle())
             .modifier(HeaderTapTarget(compact: compact))
@@ -273,6 +307,10 @@ struct CalendarView: View {
         .pickerStyle(.segmented)
         .frame(width: width)
         .fixedSize(horizontal: true, vertical: false)
+        // 月／年切替にはトラックの地を必ず敷く（round2 P0-1：
+        // ダークで「年」側の地が消えて見えた）
+        .background(themeStore.cardColor.opacity(0.9),
+                    in: RoundedRectangle(cornerRadius: 8))
     }
 
     /// 補助操作（取り込み・友達・設定）。タップ領域の高さは44ptを維持し、
@@ -285,7 +323,7 @@ struct CalendarView: View {
             Button { showStoryImport = true } label: {
                 Image(systemName: "doc.on.clipboard")
                     .font(.system(size: 25))
-                    .foregroundStyle(themeStore.headerIconColor)
+                    .foregroundStyle(headerAccentColor)
             }
             .buttonStyle(WanPressButtonStyle())
             .modifier(HeaderTapTarget(compact: compact))
@@ -294,7 +332,7 @@ struct CalendarView: View {
             Button { showFriends = true } label: {
                 Image(systemName: "person.2")
                     .font(.system(size: 25))
-                    .foregroundStyle(themeStore.headerIconColor)
+                    .foregroundStyle(headerAccentColor)
             }
             .buttonStyle(WanPressButtonStyle())
             .modifier(HeaderTapTarget(compact: compact))
@@ -302,7 +340,7 @@ struct CalendarView: View {
             Button { showSettings = true } label: {
                 Image(systemName: "gearshape")
                     .font(.system(size: 25))
-                    .foregroundStyle(themeStore.headerIconColor)
+                    .foregroundStyle(headerAccentColor)
             }
             .buttonStyle(WanPressButtonStyle())
             .modifier(HeaderTapTarget(compact: compact))
@@ -365,7 +403,7 @@ struct CalendarView: View {
             ForEach(["日", "月", "火", "水", "木", "金", "土"], id: \.self) { label in
                 Text(label)
                     .font(.caption)
-                    .foregroundStyle(label == "日" ? themeStore.accentColor.opacity(0.75)
+                    .foregroundStyle(label == "日" ? effectiveAccent.opacity(0.75)
                                      : label == "土" ? themeStore.saturdayColor.opacity(0.75)
                                      : themeStore.subTextColor)
             }
@@ -420,7 +458,7 @@ struct CalendarView: View {
         return VStack(alignment: .leading, spacing: 6) {
             Text("\(calendar.component(.month, from: month))月")
                 .font(.headline)
-                .foregroundStyle(themeStore.accentColor)
+                .foregroundStyle(effectiveAccent)
                 .accessibilityHidden(true)
             VStack(spacing: 6) {
                 ForEach(0..<6, id: \.self) { weekIndex in
@@ -430,7 +468,11 @@ struct CalendarView: View {
                                 dayCell(day, height: minRowHeight,
                                         plans: grouped[calendar.startOfDay(for: day)] ?? [])
                             } else {
-                                Color.clear
+                                // 空マスも薄いセルの枠で埋める（round2 P0-5：
+                                // 6週目の空白が「余白」でなく「枠」に見えるように。
+                                // 高さ均一化そのものは崩さない＝事例16の対策を維持）
+                                RoundedRectangle(cornerRadius: WanStyle.cardRadius)
+                                    .fill(themeStore.cardColor.opacity(0.45))
                                     .frame(maxWidth: .infinity)
                                     .frame(height: minRowHeight)
                             }
@@ -445,43 +487,40 @@ struct CalendarView: View {
     private func dayCell(_ day: Date, height: CGFloat, plans dayPlans: [Plan]) -> some View {
         let isToday = calendar.isDateInToday(day)
         return VStack(spacing: 2) {
-            ZStack {
-                if isToday {
-                    Circle().fill(themeStore.accentColor).frame(width: 24, height: 24)
+            // 今日の印は日付の横に並べ、縦の行を増やさない（round2 P0-2：
+            // 🐾 の行が入る分だけチップ＋「＋N件」が高さからはみ出して
+            // 消えていた）。肉球は絵文字でなく SF Symbol の塗りで出し、
+            // ダークテーマでも見える色にする（round2 P0-1）
+            HStack(spacing: 3) {
+                ZStack {
+                    if isToday {
+                        Circle().fill(effectiveAccent).frame(width: 24, height: 24)
+                    }
+                    Text("\(calendar.component(.day, from: day))")
+                        .font(.subheadline)
+                        .foregroundStyle(isToday ? Color.white : color(for: day))
                 }
-                Text("\(calendar.component(.day, from: day))")
-                    .font(.subheadline)
-                    .foregroundStyle(isToday ? Color.white : color(for: day))
+                if isToday {
+                    Image(systemName: "pawprint.fill")
+                        .font(.system(size: 9))
+                        .foregroundStyle(effectiveAccent)
+                }
             }
-            if isToday {
-                Text("🐾").font(.system(size: 8))
-            }
-            // アイコン＋場所名だけ（最大2件）。未登録地点の「今ここ」は人アイコンのみで場所名なし
-            // フェーズN：予定行はカプセル＋ココア文字のチップ表現にする
-            // フェーズO：チップの地色は設定で選べる ThemeStore の値（デフォルトはラベンダー）
+            // チップの中身は「犬種アイコン＋時間帯の1文字」に統一する
+            // （round2 P0-4：場所名の頭1〜2文字では読めず、🐶 絵文字と
+            // 犬種イラストが混在していた。場所名は日別シートに任せ、
+            // セルの読み上げラベルには従来どおり場所名を含める）
             ForEach(dayPlans.prefix(2)) { plan in
                 HStack(spacing: 2) {
-                    ZStack {
-                        if plan.isPresence {
-                            // 「今ここ」は人型でなく、登録している犬のアイコンで出す
-                            // （実機フィードバック、2026-11-23）
-                            BreedIconView(asset: dogIconAsset(for: plan), size: 14)
-                        } else {
-                            Circle().fill(WanStyle.card).frame(width: 12, height: 12)
-                            Text("🐶").font(.system(size: 8))
-                        }
-                    }
-                    if !plan.placeName.isEmpty {
-                        Text(plan.placeName)
-                            .font(.caption2)
-                            .foregroundStyle(WanStyle.cocoa)
-                            .lineLimit(1)
-                    } else if plan.isPresence {
-                        // 場所名のない「今ここ」は、アイコンだけだと何の予定か
-                        // 分からないため文字も出す（実機フィードバック、2026-11-22）
+                    BreedIconView(asset: dogIconAsset(for: plan), size: 14)
+                    Text(String(plan.timeBand.rawValue.prefix(1)))
+                        .font(.caption2)
+                        .foregroundStyle(themeStore.chipTextColor)
+                        .lineLimit(1)
+                    if plan.isPresence {
                         Text("今ここ")
                             .font(.caption2)
-                            .foregroundStyle(WanStyle.cocoa)
+                            .foregroundStyle(themeStore.chipTextColor)
                             .lineLimit(1)
                     }
                 }
@@ -524,7 +563,13 @@ struct CalendarView: View {
     /// アプリコットで色分けする（修正バッチ4、2026-12-02）。
     /// 友達の予定は ownerUid が付いていることで判別する（自分の予定は nil）。
     private func chipBackground(for plan: Plan) -> Color {
-        plan.ownerUid == nil ? themeStore.chipColor : WanStyle.apricot.opacity(0.55)
+        if plan.ownerUid == nil {
+            // 自分の予定はテーマ対応のチップ色（ダークでは暗い版。round2 P0-1）
+            return themeStore.chipBackgroundColor
+        }
+        // 友達の予定はアプリコット系。ダークでは明色文字が読める暗い版にする
+        return themeStore.appTheme == .dark
+            ? Color(hex: 0x6B4A2A) : WanStyle.apricot.opacity(0.55)
     }
 
     /// 日セルの読み上げラベル（例：「11月15日（土）、予定3件：ドッグウィズ、sea、ほか1件」）
@@ -613,11 +658,11 @@ struct CalendarView: View {
         ZStack {
             if let day {
                 if let plans = plansByDay[calendar.startOfDay(for: day)], !plans.isEmpty {
-                    Circle().fill(WanStyle.lavender)
+                    Circle().fill(themeStore.chipBackgroundColor)
                 }
                 Text("\(calendar.component(.day, from: day))")
                     .font(.system(size: 8))
-                    .foregroundStyle(calendar.isDateInToday(day) ? themeStore.accentColor : color(for: day))
+                    .foregroundStyle(calendar.isDateInToday(day) ? effectiveAccent : color(for: day))
                     .bold(calendar.isDateInToday(day))
             }
         }
@@ -646,10 +691,10 @@ struct CalendarView: View {
     private func color(for day: Date) -> Color {
         // 祝日は曜日に関わらず日曜と同じアクセント色にする（2026-11-14、祝日表示の追加）
         if HolidayCalendar.isHoliday(day) {
-            return themeStore.accentColor.opacity(0.75)
+            return effectiveAccent.opacity(0.75)
         }
         switch calendar.component(.weekday, from: day) {
-        case 1: return themeStore.accentColor.opacity(0.75)    // 日曜＝アクセント
+        case 1: return effectiveAccent.opacity(0.75)    // 日曜＝アクセント
         case 7: return themeStore.saturdayColor.opacity(0.75)  // 土曜＝テーマの土曜色
         default: return themeStore.dayTextColor                // 本文＝テーマの本文色
         }

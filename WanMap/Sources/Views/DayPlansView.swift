@@ -135,19 +135,15 @@ struct DayPlansView: View {
     private func row(for plan: Plan) -> some View {
         HStack(spacing: 10) {
             ZStack {
-                if plan.isPresence {
-                    // 「今ここ」は人型でなく、登録している犬のアイコンで出す
-                    // （実機フィードバック、2026-11-23。カレンダーと揃える）
-                    BreedIconView(asset: dogIconAsset(for: plan), size: 34)
-                } else {
-                    // 自分の予定はラベンダー、友達の予定はアプリコットで色分け
-                    // （修正バッチ4、2026-12-02。カレンダーのチップと揃える）
-                    Circle().fill(plan.ownerUid == nil
-                                  ? WanStyle.lavender.opacity(0.55)
-                                  : WanStyle.apricot.opacity(0.55))
-                        .frame(width: 34, height: 34)
-                    Text("🐶")
-                }
+                // 行頭は予定の種類を問わず犬種アイコンに統一する
+                // （round2 P0-4：1行目だけイラスト・他は 🐶 絵文字という
+                // 混在をやめる）。後ろの円は自分の予定／友達の予定の色分け
+                // （修正バッチ4、2026-12-02。カレンダーのチップと揃える）
+                Circle().fill(plan.ownerUid == nil
+                              ? WanStyle.lavender.opacity(0.55)
+                              : WanStyle.apricot.opacity(0.55))
+                    .frame(width: 34, height: 34)
+                BreedIconView(asset: dogIconAsset(for: plan), size: 30)
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {

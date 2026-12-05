@@ -172,4 +172,56 @@ final class ThemeStore {
         case .cool: return Color(hex: 0x5E7688)
         }
     }
+
+    // MARK: - round2 P0-1／P0-7（テーマの効きを全部品へ揃える）
+
+    /// タブバーの地色。ダークテーマで地が明るい灰色のまま残り、白系の
+    /// 文字・アイコンが読めなくなった（round2 P0-1）ため、テーマの地に合わせる。
+    /// ダークは統合リストの指定どおり #2B2624。
+    var tabBarBackgroundColor: Color {
+        switch appTheme {
+        case .pastel: return WanStyle.canvas
+        case .dark: return Color(hex: 0x2B2624)
+        case .cool: return Color(hex: 0xE9EEF3)
+        }
+    }
+
+    /// 予定チップの地色（テーマ対応）。ダークでは明るいプリセット色が
+    /// そのまま浮いて見える（round2 P0-1）ため、プリセットごとに
+    /// 暗い版を用意し、文字は chipTextColor の明色と組にする。
+    var chipBackgroundColor: Color {
+        guard appTheme == .dark else { return chipColor }
+        switch chipColorID {
+        case "mint": return Color(hex: 0x2E4A3E)
+        case "peach": return Color(hex: 0x5A4632)
+        case "sky": return Color(hex: 0x2E4258)
+        case "lemon": return Color(hex: 0x57502E)
+        default: return Color(hex: 0x4E4568)  // lavender のダーク版
+        }
+    }
+
+    /// 予定チップの文字色。ダークでは明色にしてダーク版チップ地との
+    /// コントラストを確保する（round2 P0-1）。
+    var chipTextColor: Color {
+        appTheme == .dark ? Color(hex: 0xF3EAE2) : WanStyle.cocoa
+    }
+
+    /// ヘッダーのギンガムの縞色。ダークではラベンダーの縞が強く出て
+    /// タイトルと競合した（round2 P0-1）ため、テーマごとに落とす。
+    var ginghamStripeColor: Color {
+        switch appTheme {
+        case .pastel: return WanStyle.lavender
+        case .dark: return Color(hex: 0x8A7A6E)
+        case .cool: return Color(hex: 0xB9CCDE)
+        }
+    }
+
+    /// ヘッダーのギンガムの縞の濃さ（不透明度）。ダークでは明度差を落とす。
+    var ginghamStripeOpacity: Double {
+        switch appTheme {
+        case .pastel: return 0.38
+        case .dark: return 0.16
+        case .cool: return 0.30
+        }
+    }
 }
