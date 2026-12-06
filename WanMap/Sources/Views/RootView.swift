@@ -117,7 +117,7 @@ struct RootView: View {
     /// 地図タブでカーテンを掴める端ゾーンの幅（pt）。44から60へ広げた
     /// （実機フィードバック第3ラウンド項目5、2026-11-19。本人の端末は
     /// 画面の縁が丸く端そのものが触りにくいため、開始位置を内寄せにした）
-    private static let curtainEdgeWidth: CGFloat = 60
+    private static let curtainEdgeWidth: CGFloat = TabSwipe.edgeWidth
 
     private enum CurtainDragLock {
         case undecided, horizontal, vertical, outside
@@ -355,9 +355,9 @@ struct RootView: View {
         .shadow(color: WanStyle.cocoa.opacity(0.25), radius: 12, x: shadowX, y: 0)
     }
 
-    /// 現在の画面そのものを指でスライドさせるドラッグ。半分程度スライドしたら
-    /// 切り替え、届かなければバネで戻る。素早いフリックは予測到達位置
-    /// （predictedEndTranslation）で半分を超えるか判定する。
+    /// 現在の画面そのものを指でスライドさせるドラッグ。指を離した瞬間の
+    /// 移動量が閾値90pt（TabSwipe.threshold）に届けば切り替え、届かなければ
+    /// バネで戻る。ドラッグ中の到達や予測到達位置では決めない（試作の型）。
     /// 「動きを減らす」設定時はスライドさせず、従来どおり終了時判定だけで切り替える。
     private var curtainGesture: some Gesture {
         DragGesture(minimumDistance: 12, coordinateSpace: .local)
@@ -370,20 +370,18 @@ struct RootView: View {
                 let dx = value.translation.width
                 let dy = value.translation.height
                 if curtainLock == .undecided {
-                    if curtainEdgeOnly {
-                        // 端ゾーン外から始まったドラッグは対象外（地図パンに譲る）
-                        let startX = value.startLocation.x
-                        guard startX <= Self.curtainEdgeWidth
-                                || startX >= width - Self.curtainEdgeWidth else {
-                            curtainLock = .outside
-                            return
-                        }
-                    }
-                    if abs(dy) > 14, abs(dy) > abs(dx) {
+                    // 方向ロックと端ゾーン判定は TabSwipe（単体テストで固定）へ委譲
+                    switch TabSwipe.lockDirection(
+                        dx: dx, dy: dy, startX: value.startLocation.x,
+                        screenWidth: width, edgeOnly: curtainEdgeOnly) {
+                    case .outside:
+                        curtainLock = .outside
+                        return
+                    case .vertical:
                         curtainLock = .vertical
-                    } else if abs(dx) > 16, abs(dx) > abs(dy) * 1.4 {
+                    case .horizontal:
                         curtainLock = .horizontal
-                    } else {
+                    case .undecided:
                         return
                     }
                 }
@@ -404,32 +402,42 @@ struct RootView: View {
                 let offset = curtainOffset
                 curtainLock = .undecided
                 if reduceMotion {
-                    // 動きを減らす設定では従来どおり、終了時の判定だけで切り替える
+                    // 動きを減らす設定では従来どおり、終了時の判定だけで切り替える。
+                    // 閾値は通常経路と同じ TabSwipe.threshold（90pt）に統一する
                     let dx = value.translation.width
                     let dy = value.translation.height
-                    guard abs(dx) > 64, abs(dx) > abs(dy) * 2.2 else { return }
-                    if curtainEdgeOnly {
-                        let width = curtainWidth
-                        let startX = value.startLocation.x
-                        if dx > 0, startX > Self.curtainEdgeWidth { return }
-                        if dx < 0, startX < width - Self.curtainEdgeWidth { return }
-                    }
-                    if dx < 0, curtainNextGuide != nil { moveTab(by: 1) }
-                    if dx > 0, curtainPreviousGuide != nil { moveTab(by: -1) }
+                    guard abs(dx) >= TabSwipe.threshold, abs(dx) > abs(dy) * 2.2 else { return }
+                    let decision = TabSwipe.decision(
+                        onReleaseDX: dx,
+                        hasNext: curtainNextGuide != nil,
+                        hasPrevious: curtainPreviousGuide != nil,
+                        mapStartX: curtainEdgeOnly ? value.startLocation.x : nil,
+                        screenWidth: curtainWidth)
+                    if decision == .next { moveTab(by: 1) }
+                    if decision == .previous { moveTab(by: -1) }
                     return
                 }
                 guard wasHorizontal, offset != 0 else {
                     curtainOffset = 0
                     return
                 }
-                // 半分程度スライドしたら切り替え（フリックは予測到達位置で判定）
+                // 試作の型（2026-12-06、Apple Music スペースの最終仕様を移植）:
+                // 決定は指を離した瞬間の最終移動量だけ。ドラッグ中に閾値を
+                // 超えても決めず、予測到達位置（フリックの勢い）も使わない。
+                // 閾値90pt（TabSwipe.threshold）に届けば切り替え、届かなければ
+                // スプリングで元のタブへ戻る（スナップバック）。
                 let width = curtainWidth
-                let commitDistance = width / 2
-                let predicted = value.predictedEndTranslation.width
-                let commits = abs(offset) >= commitDistance
-                    || (offset < 0 ? predicted <= -commitDistance : predicted >= commitDistance)
-                if commits {
-                    let goNext = offset < 0
+                let decision = TabSwipe.decision(
+                    onReleaseDX: offset,
+                    hasNext: curtainNextGuide != nil,
+                    hasPrevious: curtainPreviousGuide != nil,
+                    mapStartX: curtainEdgeOnly ? value.startLocation.x : nil,
+                    screenWidth: width)
+                if decision != .stay {
+                    let goNext = decision == .next
+                    // 確定の瞬間の同期処理はアニメーション開始だけ。
+                    // 実際のタブ切り替え（画面の再構築・再読込を伴う側）は
+                    // スライドアウト完了後に回す
                     withAnimation(.easeIn(duration: 0.16)) {
                         curtainOffset = goNext ? -width : width
                     }
