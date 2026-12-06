@@ -379,8 +379,17 @@ final class WanMapScreenshotTests: XCTestCase {
         verifyTitleFixedWidth(layout: "1段")
     }
 
-    /// 表示中の月を12月→1月へ送り、タイトルボタンの幅が一致することと、
-    /// 両月でヘッダー要素が画面内に収まることを確認する
+    /// 表示中の月を12月→1月へ送り、タイトルまわりのレイアウトが
+    /// 変わらないことと、両月でヘッダー要素が画面内に収まることを確認する。
+    ///
+    /// 測定対象の注意（2026-12-06、CI run 47599931488 の切り分け）：
+    /// `app.buttons["calendarTitleButton"].frame` は固定幅の表示領域でなく
+    /// 文字内容の幅を返す（12月は固定幅と一致したが、1月は1桁分狭かった）。
+    /// 一方スクショでは前後月シェブロンの位置は月で変わらず、1月の文字は
+    /// 固定幅領域の中央に置かれていた。つまり固定幅は見た目で効いており、
+    /// ボタンの frame 幅では固定領域を測れない。そのためここでは
+    /// 固定領域を実際に表す量＝シェブロン間のクラスタ幅・各シェブロンの
+    /// 位置・タイトル中心位置で 12月と1月を比較する（許容誤差は広げない）。
     private func verifyTitleFixedWidth(layout: String) {
         let gregorian = Calendar(identifier: .gregorian)
         let year = gregorian.component(.year, from: Date())
@@ -388,16 +397,37 @@ final class WanMapScreenshotTests: XCTestCase {
 
         navigateCalendarTitle(toMonth: 12, year: year, displayedMonth: &displayed)
         assertHeaderElementsInsideWindow("\(layout)・12月")
-        let decemberWidth = app.buttons["calendarTitleButton"].frame.width
+        let decemberPrev = app.buttons["calendarPrevMonthButton"].frame
+        let decemberNext = app.buttons["calendarNextMonthButton"].frame
+        let decemberTitle = app.buttons["calendarTitleButton"].frame
         attachScreenshot("calendar-title-december-\(layout == "1段" ? "standard" : "stacked")")
 
         navigateCalendarTitle(toMonth: 1, year: year, displayedMonth: &displayed)
         assertHeaderElementsInsideWindow("\(layout)・1月")
-        let januaryWidth = app.buttons["calendarTitleButton"].frame.width
+        let januaryPrev = app.buttons["calendarPrevMonthButton"].frame
+        let januaryNext = app.buttons["calendarNextMonthButton"].frame
+        let januaryTitle = app.buttons["calendarTitleButton"].frame
         attachScreenshot("calendar-title-january-\(layout == "1段" ? "standard" : "stacked")")
 
-        XCTAssertEqual(januaryWidth, decemberWidth, accuracy: 1.0,
-                       "タイトル幅が月で変わっています（\(layout)）: 12月 \(decemberWidth) / 1月 \(januaryWidth)")
+        // クラスタ全体の幅（前月ボタンの左端〜次月ボタンの右端）
+        let decemberClusterWidth = decemberNext.maxX - decemberPrev.minX
+        let januaryClusterWidth = januaryNext.maxX - januaryPrev.minX
+        XCTAssertEqual(januaryClusterWidth, decemberClusterWidth, accuracy: 1.0,
+                       "タイトルまわりのクラスタ幅が月で変わっています（\(layout)）: 12月 \(decemberClusterWidth) / 1月 \(januaryClusterWidth)")
+        // 前後月シェブロンの位置そのもの
+        XCTAssertEqual(januaryPrev.minX, decemberPrev.minX, accuracy: 1.0,
+                       "前月ボタンの位置が月で変わっています（\(layout)）: 12月 \(decemberPrev.minX) / 1月 \(januaryPrev.minX)")
+        XCTAssertEqual(januaryNext.minX, decemberNext.minX, accuracy: 1.0,
+                       "次月ボタンの位置が月で変わっています（\(layout)）: 12月 \(decemberNext.minX) / 1月 \(januaryNext.minX)")
+        // タイトルの中心位置（内容幅が変わっても、固定領域の中央に
+        // 置かれていれば中心は動かない）
+        XCTAssertEqual(januaryTitle.midX, decemberTitle.midX, accuracy: 1.0,
+                       "タイトルの中心位置が月で変わっています（\(layout)）: 12月 \(decemberTitle.midX) / 1月 \(januaryTitle.midX)")
+        // タイトル中心はクラスタ中心とも一致する（固定領域の中央配置）
+        XCTAssertEqual(decemberTitle.midX, (decemberPrev.minX + decemberNext.maxX) / 2, accuracy: 1.0,
+                       "12月のタイトルがクラスタ中央にありません（\(layout)）: 中心 \(decemberTitle.midX)")
+        XCTAssertEqual(januaryTitle.midX, (januaryPrev.minX + januaryNext.maxX) / 2, accuracy: 1.0,
+                       "1月のタイトルがクラスタ中央にありません（\(layout)）: 中心 \(januaryTitle.midX)")
     }
 
     /// カレンダーの表示月を target の月まで送る／戻し、見出しで到達を確認する
