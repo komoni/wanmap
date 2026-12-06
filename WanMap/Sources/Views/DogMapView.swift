@@ -557,11 +557,11 @@ struct DogMapView: View {
         }
     }
 
-    /// 施設マーカー：引いた表示は絵文字のみ、拡大時は施設名も（名前タップでもシートが開く）
+    /// 施設マーカー：単独は生成ピン画像、複合はコード組み立ての分割ピン（2026-12-06 組み込み）。
+    /// 拡大時は施設名も（名前タップでもシートが開く）
     private func facilityMarker(_ facility: Facility) -> some View {
         VStack(spacing: 0) {
-            Text(facility.isDogRun ? "🐶" : "☕")
-                .font(.title3)
+            FacilityMarkerView(categories: facility.markerCategories)
             if isZoomedIn {
                 Text(facility.displayName)
                     .font(.caption2)
@@ -602,11 +602,10 @@ struct DogMapView: View {
         .animation(.linear(duration: 0.1), value: fadingClusterIDs.contains(cluster.id))
     }
 
-    /// 自分の場所のマーカー：施設と同じ流儀（引いた表示は絵文字のみ、拡大時は名前も）
+    /// 自分の場所のマーカー：施設と同じピンで描く（拡大時は名前も）
     private func userPlaceMarker(_ place: UserPlace) -> some View {
         VStack(spacing: 0) {
-            Text(place.kind.markerEmoji)
-                .font(.title3)
+            FacilityMarkerView(categories: [place.kind.facilityCategory])
             if isZoomedIn {
                 Text(place.name)
                     .font(.caption2)
@@ -1233,7 +1232,8 @@ struct DogMapView: View {
                         searchFocused = false
                     } label: {
                         HStack {
-                            Text(hit.emoji)
+                            Image(systemName: hit.primaryCategory.symbolName)
+                                .foregroundStyle(Color(hex: hit.primaryCategory.colorHex))
                             Text(hit.label).lineLimit(1)
                             Spacer()
                             if hit.isUserPlace {
@@ -1721,10 +1721,10 @@ private enum PlaceHit: Identifiable {
         }
     }
 
-    var emoji: String {
+    var primaryCategory: FacilityCategory {
         switch self {
-        case .userPlace(let place): return place.kind.markerEmoji
-        case .facility(let facility): return facility.isDogRun ? "🐶" : "☕"
+        case .userPlace(let place): return place.kind.facilityCategory
+        case .facility(let facility): return facility.primaryCategory
         }
     }
 

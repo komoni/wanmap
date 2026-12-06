@@ -88,6 +88,17 @@ targets:
       # カレンダー下端の装飾フッター用：穏やかな顔のハスキー差分（round2 P0-5。顔だけ・穏やかな表情、犬種アイコンと同じ系統の透過PNG）
       - path: Resources/husky-calm-face.png
         buildPhase: resources
+      # 施設マーカーの単独ピン（5カテゴリ。2026-12-06 本人判定 v5 で組み込み）
+      - path: Resources/facility-pin-dogrun.png
+        buildPhase: resources
+      - path: Resources/facility-pin-cafe.png
+        buildPhase: resources
+      - path: Resources/facility-pin-lodging.png
+        buildPhase: resources
+      - path: Resources/facility-pin-park.png
+        buildPhase: resources
+      - path: Resources/facility-pin-shop.png
+        buildPhase: resources
       # プライバシーマニフェスト（申請時に必須。UserDefaults は Required Reason API のため
       # 理由コード CA92.1 を宣言。フェーズ2で Firebase 等を入れたら収集データの申告も実態に合わせて更新する）
       - path: Resources/PrivacyInfo.xcprivacy
