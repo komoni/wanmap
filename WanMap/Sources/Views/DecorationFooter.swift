@@ -106,13 +106,13 @@ struct DecorationCustomImageLayout {
     static func displaySize(for imageSize: CGSize) -> CGSize {
         guard imageSize.width > 0, imageSize.height > 0 else { return .zero }
         let scale = min(maxWidth / imageSize.width, maxHeight / imageSize.height)
-        return CGSize(width: floor(imageSize.width * scale),
-                      height: floor(imageSize.height * scale))
+        return CGSize(width: imageSize.width * scale,
+                      height: imageSize.height * scale)
     }
 
     /// 恐竜ハスキーの表示枠（比較の基準。原画620×551を高さ76ptで表示）
     static var dinoDisplaySize: CGSize {
-        CGSize(width: 620 * 76 / 551, height: 76)
+        CGSize(width: 620.0 * 76.0 / 551.0, height: 76)
     }
 }
 
