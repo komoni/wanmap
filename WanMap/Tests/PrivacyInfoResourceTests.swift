@@ -39,7 +39,25 @@ final class PrivacyInfoResourceTests: XCTestCase {
                                   "UserDefaults の Accessed API 宣言がありません")
         let reasons = try XCTUnwrap(entry["NSPrivacyAccessedAPITypeReasons"] as? [String],
                                     "UserDefaults の理由コードがありません")
+        XCTAssertTrue(reasons.contains("1C8F.1"), "App Group の理由コードがありません")
         XCTAssertTrue(reasons.contains("CA92.1"),
                       "UserDefaults の理由コード CA92.1 が宣言されていません")
     }
+
+    func testCollectedDataMatchesDeclarations() throws {
+        let manifest = try loadManifest()
+        let entries = try XCTUnwrap(manifest["NSPrivacyCollectedDataTypes"] as? [[String: Any]])
+        let expected = Set(["Name", "UserID", "PreciseLocation", "PhotosorVideos",
+                            "OtherUserContent", "CustomerSupport", "OtherDiagnosticData"]
+            .map { "NSPrivacyCollectedDataType" + $0 })
+        XCTAssertEqual(entries.count, expected.count)
+        XCTAssertEqual(Set(entries.compactMap { $0["NSPrivacyCollectedDataType"] as? String }), expected)
+        for entry in entries {
+            XCTAssertEqual(entry["NSPrivacyCollectedDataTypeLinked"] as? Bool, true)
+            XCTAssertEqual(entry["NSPrivacyCollectedDataTypeTracking"] as? Bool, false)
+            XCTAssertEqual(entry["NSPrivacyCollectedDataTypePurposes"] as? [String],
+                           ["NSPrivacyCollectedDataTypePurposeAppFunctionality"])
+        }
+    }
+
 }
