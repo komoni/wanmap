@@ -1041,13 +1041,26 @@ final class WanMapFlowTests: XCTestCase {
         // キーボードのせいではなく、行ボタンの .plain＋Spacer で中央が
         // タップ判定外になっていたのが原因で、アプリ側で修正済み
         let breedLink = app.buttons["breedPickerLink"]
-        // 犬種の行はピッカーの下（名前の次）にあるため、ピッカー探索で
-        // 下げた位置からそのままでは階層に無いことがある。スクロール
-        // しながら出現（exists && isHittable）を待つ（事例22・23）
+        // 選択直後の画面では犬種の行は既に画面内にある（CI run
+        // 47625099176の画面録画で、選択直後に画面中央の「未設定 ›」を
+        // 確認済み）。ところがメニュー閉鎖直後は階層の再構築中で、
+        // 待ちなしの即時判定（exists && isHittable）が一過性に外れる
+        // ことがある。旧形はそこで swipeUp を6回繰り返してリスト末尾
+        // まで行き過ぎ、上の行が階層から消えて二度と見つからなかった
+        // （事例34追記）。まず待ちありでその場で出現を待つ
+        _ = breedLink.waitForExistence(timeout: 10)
+        // それでもタップ可能でなければスクロール探索するが、行き過ぎ
+        // ても戻れる形にする：swipeUp は最大3回までにとどめ、無ければ
+        // swipeDown で最大6回戻りながら探す（無制限には繰り返さない）
         var breedAttempts = 0
-        while !(breedLink.exists && breedLink.isHittable) && breedAttempts < 6 {
+        while !(breedLink.exists && breedLink.isHittable) && breedAttempts < 3 {
             app.swipeUp()
             breedAttempts += 1
+        }
+        var breedReturnAttempts = 0
+        while !(breedLink.exists && breedLink.isHittable) && breedReturnAttempts < 6 {
+            app.swipeDown()
+            breedReturnAttempts += 1
         }
         XCTAssertTrue(breedLink.exists && breedLink.isHittable,
                       "犬種の行が見つかりませんでした")
