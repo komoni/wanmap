@@ -1006,8 +1006,31 @@ final class WanMapFlowTests: XCTestCase {
         }
         XCTAssertTrue(chipPicker.exists && chipPicker.isHittable,
                       "チップの種類のピッカーが見つかりませんでした")
+        // 移設後のピッカーは初期表示で画面下端に引っ掛かる位置にある
+        // （CI run 200の失敗時階層では枠 {{20, 868.3}, {362, 44}}／
+        // 画面高さ874で、中心が画面外だった）。exists && isHittable でも
+        // 中心が画面外ではタップがメニューを開かない（本テスト後片付け・
+        // test17と同じ教訓。事例34）ため、下端に80ptの余裕ができる位置
+        // までスクロールしてからタップする
+        let pickerWindowFrame = app.windows.firstMatch.frame
+        var marginScrolls = 0
+        while chipPicker.exists
+                && chipPicker.frame.maxY > pickerWindowFrame.maxY - 80
+                && marginScrolls < 8 {
+            app.swipeUp()
+            marginScrolls += 1
+        }
         chipPicker.tap()
         let breedIconItem = app.buttons["犬種アイコン"]
+        // タップが空振りしていた場合に備え、選択肢が出なければ少し
+        // スクロールして1回だけタップし直す（事例28真因2。
+        // 無制限には繰り返さない）
+        if !breedIconItem.waitForExistence(timeout: 5) {
+            app.swipeUp()
+            if chipPicker.isHittable {
+                chipPicker.tap()
+            }
+        }
         XCTAssertTrue(breedIconItem.waitForExistence(timeout: 10),
                       "「犬種アイコン」の選択肢が出ませんでした")
         breedIconItem.tap()
