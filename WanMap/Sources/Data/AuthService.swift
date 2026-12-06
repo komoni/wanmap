@@ -36,6 +36,13 @@ final class AuthService {
 
     @ObservationIgnored private var authListener: AuthStateDidChangeListenerHandle?
     @ObservationIgnored private var currentNonce: String?
+    @ObservationIgnored private var deletionAuthorizationCode: String?
+
+    /// 再認証直後のコードを1度だけ削除フローへ渡す（永続化・ログ出力しない）。
+    func takeDeletionAuthorizationCode() -> String? {
+        defer { deletionAuthorizationCode = nil }
+        return deletionAuthorizationCode
+    }
     @ObservationIgnored private var ensuringProfile = false
 
     init() {
@@ -146,6 +153,7 @@ final class AuthService {
     /// configureAppleRequest で nonce を用意してから、SignInWithAppleButton の
     /// onCompletion の結果をここへ渡す。成功したら true。
     func reauthenticateApple(_ result: Result<ASAuthorization, Error>) async -> Bool {
+        deletionAuthorizationCode = nil
         guard case .success(let authorization) = result,
               let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
               let tokenData = credential.identityToken,
@@ -160,6 +168,9 @@ final class AuthService {
                                                             fullName: credential.fullName)
         do {
             try await user.reauthenticate(with: oauthCredential)
+            deletionAuthorizationCode = credential.authorizationCode.flatMap {
+                String(data: $0, encoding: .utf8)
+            }
             return true
         } catch {
             return false

@@ -14,6 +14,14 @@ struct AccountDeletionView: View {
 
     var body: some View {
         Form {
+            if let warning = service.revocationWarning {
+                Section {
+                    Text(warning)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .accessibilityIdentifier("deletionRevocationWarning")
+                }
+            }
             if !authService.isSignedIn {
                 // 再開ゲート表示中は設定画面へ到達できないため、案内だけで
                 // 終わらせず、この画面から直接サインインできるようにする
@@ -148,7 +156,8 @@ struct AccountDeletionView: View {
                 Task {
                     if await authService.reauthenticateApple(result) {
                         reauthError = nil
-                        await service.finishAfterReauthentication()
+                        await service.finishAfterReauthentication(
+                            authorizationCode: authService.takeDeletionAuthorizationCode())
                     } else {
                         // 本人のキャンセルは無言でよい。それ以外の失敗は
                         // 理由を見せる（無言だと「押しても進まないエラー

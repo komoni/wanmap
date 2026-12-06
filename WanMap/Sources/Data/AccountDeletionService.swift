@@ -24,6 +24,7 @@ final class AccountDeletionService {
 
     private(set) var phase: Phase = .idle
     private(set) var statusText = ""
+    private(set) var revocationWarning: String?
 
     private var db: Firestore { Firestore.firestore() }
 
@@ -84,8 +85,20 @@ final class AccountDeletionService {
     }
 
     /// 再認証の後に、Auth ユーザーの削除だけをやり直す。
-    func finishAfterReauthentication() async {
+    func finishAfterReauthentication(authorizationCode: String?) async {
         phase = .working
+        revocationWarning = nil
+        statusText = "Appleとの連携を解除しています"
+        if let authorizationCode, !authorizationCode.isEmpty {
+            do {
+                // Firebase 11.0.0 Auth.swift の async throws API を確認済み。
+                try await Auth.auth().revokeToken(withAuthorizationCode: authorizationCode)
+            } catch {
+                revocationWarning = "Appleとの連携解除に失敗しました。アカウントの削除は続行します。Apple IDの設定から連携状態を確認してください。"
+            }
+        } else {
+            revocationWarning = "Appleの認証コードを取得できず、連携解除を実行できませんでした。アカウントの削除は続行します。Apple IDの設定から連携状態を確認してください。"
+        }
         statusText = "アカウントを削除しています"
         await deleteAuthUser()
     }
