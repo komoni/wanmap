@@ -111,6 +111,31 @@ final class AppearanceStoreTests: XCTestCase {
         XCTAssertEqual(AppearanceStore(defaults: defaults).decorationStyle, .dino)
     }
 
+    // MARK: - 飾りの連動（フッター以外の表示箇所、2026-12-06 本人の指示）
+
+    func testDecorationLink_カーテン背面の画像も装飾設定に連動する() {
+        // フッター以外で飾り画像が出るのはタブ切り替えカーテンの背面だけ。
+        // 設定の絵柄がそのままカーテン側のリソース名に反映されること
+        XCTAssertEqual(RootView.curtainImageResourceName(for: .dino), "husky-dino-peek")
+        XCTAssertEqual(RootView.curtainImageResourceName(for: .compact), "husky-calm-face")
+        // 波だけ：カーテン背面には波帯の置き場が無いため犬も波も出さない
+        XCTAssertNil(RootView.curtainImageResourceName(for: .waveOnly))
+    }
+
+    func testDecorationLink_設定を変えるとカーテン背面の画像が切り替わる() {
+        let store = AppearanceStore(defaults: defaults)
+        XCTAssertEqual(RootView.curtainImageResourceName(for: store.decorationStyle),
+                       "husky-dino-peek")
+        XCTAssertNotNil(RootView.curtainImage(for: store.decorationStyle))
+        store.decorationStyle = .compact
+        XCTAssertEqual(RootView.curtainImageResourceName(for: store.decorationStyle),
+                       "husky-calm-face")
+        XCTAssertNotNil(RootView.curtainImage(for: store.decorationStyle))
+        store.decorationStyle = .waveOnly
+        XCTAssertNil(RootView.curtainImageResourceName(for: store.decorationStyle))
+        XCTAssertNil(RootView.curtainImage(for: store.decorationStyle))
+    }
+
     func testDecoration_選ぶと即保存され起動引数でも強制できる() {
         let store = AppearanceStore(defaults: defaults)
         store.decorationStyle = .dino

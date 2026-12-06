@@ -298,14 +298,32 @@ struct RootView: View {
         return curtainOffset
     }
 
-    /// 背面に出す恐竜ハスキー（DecorationFooter と同じ同梱PNGを読む。
-    /// 読み込めない場合はラベルだけで出す）
-    private static let curtainDinoImage: UIImage? = {
-        guard let url = Bundle.main.url(forResource: "husky-dino-peek", withExtension: "png") else { return nil }
-        return UIImage(contentsOfFile: url.path)
-    }()
+    /// カーテン背面に出す犬の画像リソース名。カレンダー下フッター以外の
+    /// 唯一の飾り表示箇所として、装飾設定（AppearanceStore.decorationStyle）
+    /// に連動させる（2026-12-06、本人の指示・build 21 実機確認の際）。
+    /// - 恐竜ハスキー設定：husky-dino-peek／穏やかな顔設定：husky-calm-face
+    /// - 波だけ設定：カーテン背面には波帯の置き場が無く、波だけを出すと
+    ///   行き先案内パネルの形が崩れるため、犬も波も出さず案内ラベルだけにする
+    static func curtainImageResourceName(
+        for style: AppearanceStore.DecorationStyle) -> String? {
+        style.imageResourceName
+    }
 
-    /// 後ろの面：行き先ラベル＋恐竜ハスキーを、覗いている側に寄せて置く
+    /// 背面に出す犬の画像（装飾設定に応じた同梱PNGを読む。
+    /// 波だけ設定・読み込めない場合は nil で、ラベルだけで出す）
+    private static var curtainImageCache: [String: UIImage] = [:]
+
+    static func curtainImage(
+        for style: AppearanceStore.DecorationStyle) -> UIImage? {
+        guard let name = curtainImageResourceName(for: style) else { return nil }
+        if let cached = curtainImageCache[name] { return cached }
+        guard let url = Bundle.main.url(forResource: name, withExtension: "png"),
+              let image = UIImage(contentsOfFile: url.path) else { return nil }
+        curtainImageCache[name] = image
+        return image
+    }
+
+    /// 後ろの面：行き先ラベル＋装飾設定に応じた犬を、覗いている側に寄せて置く
     @ViewBuilder
     private func curtainBackdrop(offset: CGFloat) -> some View {
         ZStack {
@@ -331,7 +349,7 @@ struct RootView: View {
 
     private func curtainPanel(guide: CurtainGuide, shadowX: CGFloat) -> some View {
         VStack(spacing: 10) {
-            if let dino = Self.curtainDinoImage {
+            if let dino = Self.curtainImage(for: appearanceStore.decorationStyle) {
                 Image(uiImage: dino)
                     .resizable()
                     .scaledToFit()
