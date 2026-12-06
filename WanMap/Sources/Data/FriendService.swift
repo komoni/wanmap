@@ -591,6 +591,12 @@ final class FriendService {
                 // サーバーでは取りやめ済み（版数だけ進んでいる）
                 dogPhotoStore.adoptServerVersion(serverVersion)
             }
+        } else if serverVersion == dogPhotoStore.myPhotoVersion,
+                  dogPhotoStore.myPhoto == nil,
+                  let photo = data?["dogPhoto"] as? Data {
+            // 版数は同値だが端末に写真が無い（ローカルファイル喪失等）：
+            // サーバーの写真を取り直す（2026-12-06、build 20実機確認の切り分け）
+            dogPhotoStore.adoptServerPhoto(data: photo, version: serverVersion)
         } else if dogPhotoStore.myPhotoVersion > serverVersion || dogPhotoStore.myPhoto != nil {
             await uploadOwnPhoto(data: dogPhotoStore.myPhotoData,
                                  version: dogPhotoStore.myPhotoVersion)

@@ -187,6 +187,24 @@ final class DogPhotoTests: XCTestCase {
         XCTAssertNil(store.myPhoto)
     }
 
+    func testStore_版数が同値でも端末に写真が無ければサーバー写真を取り込む() throws {
+        // 版数だけが残りローカルファイルが無い状態を再現する：
+        // 版数を先に進めたスイートで、写真ファイルの無いストアを作る
+        defaults.set(5, forKey: "wanmap.dogPhoto.version")
+        let store = makeStore()
+        XCTAssertEqual(store.myPhotoVersion, 5)
+        XCTAssertNil(store.myPhoto)
+        let jpeg = try XCTUnwrap(DogPhotoProcessor.chipJPEG(from: halfColorImage(size: 100)))
+        store.adoptServerPhoto(data: jpeg, version: 5)
+        XCTAssertNotNil(store.myPhoto, "同版数でも写真が無ければ取り込むこと")
+        XCTAssertEqual(store.myPhotoVersion, 5)
+        // 写真がある状態では同版数で上書きしない
+        let other = try XCTUnwrap(DogPhotoProcessor.chipJPEG(from: noisyImage(size: 100)))
+        let before = store.myPhotoData
+        store.adoptServerPhoto(data: other, version: 5)
+        XCTAssertEqual(store.myPhotoData, before, "写真がある時は同版数で上書きしないこと")
+    }
+
     // MARK: - 友達の写真キャッシュ
 
     func testStore_友達キャッシュは版数で引けて削除で消える() throws {

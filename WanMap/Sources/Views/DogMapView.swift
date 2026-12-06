@@ -177,7 +177,10 @@ struct DogMapView: View {
     /// 飛び先は presence があればその座標、無ければ今日以降で一番近い予定の座標（全部過去なら一番新しい予定）。
     private var mapPeople: [MapPerson] {
         let withCoord = planStore.activePlans.filter { $0.coordinate != nil }
-        let grouped = Dictionary(grouping: withCoord, by: { $0.personName })
+        // 自分の予定は personName によらず「自分」へまとめる（PlanOwnership）。
+        // 旧ビルドの予定は personName に犬の名前が入っており、そのままだと
+        // 自分の犬が別人のチップとして出る（2026-12-06、build 20実機確認）
+        let grouped = PlanOwnership.grouped(withCoord, ownUid: authService.uid)
         let today = Calendar.current.startOfDay(for: Date())
         return grouped.compactMap { name, plans -> MapPerson? in
             let presence = plans.first { $0.isPresence }
@@ -185,16 +188,31 @@ struct DogMapView: View {
                 ?? plans.filter { $0.date >= today }.min(by: { $0.date < $1.date })
                 ?? plans.max(by: { $0.date < $1.date })
             guard let targetPlan, let coord = targetPlan.coordinate else { return nil }
+            let isOwnGroup = name == PlanOwnership.ownGroupName
             // チップの見た目は代表の予定（サーバー由来があればそれ）で解決する。
-            // 写真が無い時は犬種アイコンへ、頭文字モードでは頭文字へ倒れる
+            // 写真が無い時は犬種アイコンへ、頭文字モードでは頭文字へ倒れる。
+            // 自分のグループは代表予定の personName に依存せず me から引く
             let representative = plans.first { $0.ownerUid != nil } ?? targetPlan
-            let photo = markerSettings.chipStyle == .photo
-                ? chipPhoto(for: representative) : nil
+            let photo: UIImage?
+            let iconAsset: String?
+            if isOwnGroup {
+                photo = markerSettings.chipStyle == .photo ? dogPhotoStore.myPhoto : nil
+                iconAsset = photo == nil && markerSettings.chipStyle != .initial
+                    ? breedStore.markerIconAsset(breedId: friendStore.me.breedId,
+                                                 colorId: friendStore.me.dogColorId) : nil
+            } else {
+                photo = markerSettings.chipStyle == .photo
+                    ? chipPhoto(for: representative) : nil
+                iconAsset = photo == nil && markerSettings.chipStyle != .initial
+                    ? breedIconAsset(personName: name) : nil
+            }
+            let displayName = isOwnGroup
+                ? (friendStore.me.dogName ?? targetPlan.dogName ?? name)
+                : (targetPlan.dogName ?? name)
             return MapPerson(personName: name,
-                             displayName: targetPlan.dogName ?? name,
-                             label: String((targetPlan.dogName ?? name).prefix(1)),
-                             iconAsset: photo == nil && markerSettings.chipStyle != .initial
-                                ? breedIconAsset(personName: name) : nil,
+                             displayName: displayName,
+                             label: String(displayName.prefix(1)),
+                             iconAsset: iconAsset,
                              photo: photo,
                              hasPresence: presence != nil,
                              target: coord)
@@ -650,6 +668,9 @@ struct DogMapView: View {
     /// 自分の今ここは me、サーバー由来の予定は ownerUid で友達を引き
     /// （表示名の変更・同名に強い）、それ以外は従来の名前引きに倒す
     private func resolvedUser(for plan: Plan) -> AppUser? {
+        // 自分の予定（ローカル／自分の uid）は personName によらず me。
+        // 旧ビルドの予定は personName が犬の名前で、名前引きでは解決できない
+        if PlanOwnership.isOwn(plan, ownUid: authService.uid) { return friendStore.me }
         if plan.id == planStore.ownPresence?.id { return friendStore.me }
         if let ownerUid = plan.ownerUid,
            let user = friendStore.relations.map(\.user)

@@ -168,9 +168,13 @@ final class DogPhotoStore {
     }
 
     /// サーバー側の新しい写真を端末へ取り込む（サインイン時の整合用）。
-    /// アップロードは発生させない
+    /// アップロードは発生させない。
+    /// 版数が同値でも、端末に写真が無い（ローカルファイル喪失等）時は取り込む
+    /// （2026-12-06、build 20実機確認：版数だけ見ると同値で弾かれ、
+    /// サーバーに写真があるのに自分のチップが写真にならないままになる）
     func adoptServerPhoto(data: Data, version: Int) {
-        guard version > myPhotoVersion, let image = UIImage(data: data) else { return }
+        guard version > myPhotoVersion || (version == myPhotoVersion && myPhoto == nil),
+              let image = UIImage(data: data) else { return }
         try? data.write(to: myPhotoFileURL, options: .atomic)
         myPhotoData = data
         myPhoto = image
