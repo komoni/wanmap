@@ -120,16 +120,16 @@ struct CalendarView: View {
                             // 高さも 56〜64pt の範囲に抑える。
                             // カーテンのプレビュー中は隠す（round2 P0-8）
                             if !curtainActive {
-                                // 飾りは設定で変えられる（round2 P0-5：
-                                // 既定は顔だけ・穏やかな表情の新規絵柄差分を
-                                // 56ptに抑えて出し、従来の恐竜ハスキーの
-                                // 大きめ表示と波だけも選べる）
+                                // 飾りは設定で変えられる（既定は恐竜
+                                // ハスキー。穏やかな顔と波だけも選べる。
+                                // 2026-12-06 実機確認の指摘で既定を恐竜
+                                // ハスキーへ戻した）
                                 DecorationFooterView(
                                     stage: appearanceStore.decorationStyle == .waveOnly
                                         ? .waveOnly : .full,
                                     height: appearanceStore.decorationStyle.footerHeight,
                                     imageResourceName: appearanceStore.decorationStyle.imageResourceName
-                                        ?? "husky-calm-face")
+                                        ?? "husky-dino-peek")
                                     .background(themeStore.canvasColor)
                             }
                         }

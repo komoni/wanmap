@@ -82,25 +82,39 @@ final class AppearanceStoreTests: XCTestCase {
         XCTAssertEqual(invalid.buttonVariant, .coral)
     }
 
-    // MARK: - round2 P0-5残件（飾りの出し方）
+    // MARK: - 飾りの出し方（既定は恐竜ハスキー、2026-12-06 実機確認の指摘で差し戻し）
 
-    func testDecoration_既定は小さめでフッター56pt() {
+    func testDecoration_未保存時の既定は恐竜ハスキーでフッター64pt() {
+        // キー未保存（設定で一度も変更していない）状態で作る
+        XCTAssertNil(defaults.string(forKey: "wanmap.appearance.decorationStyle"))
         let store = AppearanceStore(defaults: defaults)
-        XCTAssertEqual(store.decorationStyle, .compact)
-        XCTAssertEqual(store.decorationStyle.footerHeight, 56)
-        XCTAssertEqual(AppearanceStore.DecorationStyle.large.footerHeight, 64)
+        XCTAssertEqual(store.decorationStyle, .dino)
+        XCTAssertEqual(AppearanceStore.defaultDecorationStyle, .dino)
+        XCTAssertEqual(store.decorationStyle.footerHeight, 64)
+        XCTAssertEqual(store.decorationStyle.imageResourceName, "husky-dino-peek")
+        XCTAssertEqual(AppearanceStore.DecorationStyle.compact.footerHeight, 56)
         XCTAssertEqual(AppearanceStore.DecorationStyle.waveOnly.footerHeight, 26)
     }
 
-    func testDecoration_絵柄は既定が穏やかな顔で大きめが恐竜ハスキー() {
+    func testDecoration_絵柄は既定が恐竜ハスキーで穏やかな顔も選べる() {
+        XCTAssertEqual(AppearanceStore.DecorationStyle.dino.imageResourceName, "husky-dino-peek")
         XCTAssertEqual(AppearanceStore.DecorationStyle.compact.imageResourceName, "husky-calm-face")
-        XCTAssertEqual(AppearanceStore.DecorationStyle.large.imageResourceName, "husky-dino-peek")
         XCTAssertNil(AppearanceStore.DecorationStyle.waveOnly.imageResourceName)
+    }
+
+    func testDecoration_保存済みの選択は既定変更で上書きされない() {
+        // round2 期に「穏やかな顔」を選んで保存した利用者はそのまま
+        defaults.set("compact", forKey: "wanmap.appearance.decorationStyle")
+        XCTAssertEqual(AppearanceStore(defaults: defaults).decorationStyle, .compact)
+        // 旧「大きめ」（恐竜ハスキー）を保存した利用者は新既定の恐竜ハスキーになる
+        defaults.set("large", forKey: "wanmap.appearance.decorationStyle")
+        XCTAssertEqual(AppearanceStore(defaults: defaults).decorationStyle, .dino)
     }
 
     func testDecoration_選ぶと即保存され起動引数でも強制できる() {
         let store = AppearanceStore(defaults: defaults)
-        store.decorationStyle = .large
+        store.decorationStyle = .dino
+        // 保存値は旧 .large と互換の "large"（rawValue を維持しているため）
         XCTAssertEqual(defaults.string(forKey: "wanmap.appearance.decorationStyle"), "large")
         let forced = AppearanceStore(defaults: defaults,
                                      launchArguments: ["-wmDecoration", "waveOnly"])

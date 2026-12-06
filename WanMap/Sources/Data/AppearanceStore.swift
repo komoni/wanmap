@@ -46,22 +46,26 @@ final class AppearanceStore {
     }
 
     /// カレンダー下部の飾り（ハスキー）の出し方。
-    /// round2 P0-5：既定は顔だけ・穏やかな表情の新規絵柄差分
-    /// （husky-calm-face。犬種アイコンと同じ系統で生成し、くろ検品で
-    /// 合格済み）をフッター56ptに抑えて出し、従来の恐竜ハスキーの
-    /// 大きい表示も設定で選べる形を残す。
+    /// 本人の方針（2026-12-04）：既定は恐竜ハスキーで、設定で変更できる形。
+    /// round2 P0-5 で穏やかな顔（husky-calm-face）を既定にしてしまったが、
+    /// build 20 の実機確認で本人が「犬種チップに変わっている」と指摘し、
+    /// 既定を恐竜ハスキーへ戻した（2026-12-06）。サイズは round2 以前の
+    /// 従来表示（フッター64pt固定・husky-dino-peek）に合わせる。
+    /// 旧 .large（恐竜ハスキーの大きめ表示）と新既定は同内容のため統合し、
+    /// 保存値の互換のため rawValue は "large" のまま残す（既に保存済みの
+    /// 選択は移行で上書きしない。未保存の利用者には新しい既定がそのまま効く）。
     enum DecorationStyle: String, CaseIterable {
-        /// 既定：穏やかな顔の差分をフッター56ptに抑えた表示
+        /// 既定：恐竜ハスキー（フッター64pt。従来表示）
+        case dino = "large"
+        /// 穏やかな顔の差分をフッター56ptに抑えた表示
         case compact
-        /// 従来の恐竜ハスキーの大きめ表示（フッター64pt）
-        case large
         /// 波帯だけ（犬は出さない）
         case waveOnly
 
         var displayName: String {
             switch self {
+            case .dino: return "恐竜ハスキー"
             case .compact: return "穏やかな顔"
-            case .large: return "恐竜ハスキー（大きめ）"
             case .waveOnly: return "波だけ"
             }
         }
@@ -69,8 +73,8 @@ final class AppearanceStore {
         /// フッターに出す犬の画像リソース名（波だけの時は nil）
         var imageResourceName: String? {
             switch self {
+            case .dino: return "husky-dino-peek"
             case .compact: return "husky-calm-face"
-            case .large: return "husky-dino-peek"
             case .waveOnly: return nil
             }
         }
@@ -78,8 +82,8 @@ final class AppearanceStore {
         /// 装飾フッターの高さ（pt）
         var footerHeight: CGFloat {
             switch self {
+            case .dino: return 64
             case .compact: return 56
-            case .large: return 64
             case .waveOnly: return 26
             }
         }
@@ -87,7 +91,7 @@ final class AppearanceStore {
 
     static let defaultButtonVariant: ButtonVariant = .coral
     static let defaultHeaderLayout: HeaderLayout = .stacked
-    static let defaultDecorationStyle: DecorationStyle = .compact
+    static let defaultDecorationStyle: DecorationStyle = .dino
 
     private static let buttonVariantKey = "wanmap.appearance.buttonVariant"
     private static let headerLayoutKey = "wanmap.appearance.headerLayout"
