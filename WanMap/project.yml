@@ -99,6 +99,59 @@ targets:
         buildPhase: resources
       - path: Resources/facility-pin-shop.png
         buildPhase: resources
+      # 施設マーカーの複合ピン（26通り。2026-12-06 シート一括生成＋切り出し）
+      - path: Resources/facility-pin-rl.png
+        buildPhase: resources
+      - path: Resources/facility-pin-rc.png
+        buildPhase: resources
+      - path: Resources/facility-pin-rp.png
+        buildPhase: resources
+      - path: Resources/facility-pin-rs.png
+        buildPhase: resources
+      - path: Resources/facility-pin-lc.png
+        buildPhase: resources
+      - path: Resources/facility-pin-lp.png
+        buildPhase: resources
+      - path: Resources/facility-pin-ls.png
+        buildPhase: resources
+      - path: Resources/facility-pin-cp.png
+        buildPhase: resources
+      - path: Resources/facility-pin-cs.png
+        buildPhase: resources
+      - path: Resources/facility-pin-ps.png
+        buildPhase: resources
+      - path: Resources/facility-pin-rlc.png
+        buildPhase: resources
+      - path: Resources/facility-pin-rlp.png
+        buildPhase: resources
+      - path: Resources/facility-pin-rls.png
+        buildPhase: resources
+      - path: Resources/facility-pin-rcp.png
+        buildPhase: resources
+      - path: Resources/facility-pin-rcs.png
+        buildPhase: resources
+      - path: Resources/facility-pin-rps.png
+        buildPhase: resources
+      - path: Resources/facility-pin-lcp.png
+        buildPhase: resources
+      - path: Resources/facility-pin-lcs.png
+        buildPhase: resources
+      - path: Resources/facility-pin-lps.png
+        buildPhase: resources
+      - path: Resources/facility-pin-cps.png
+        buildPhase: resources
+      - path: Resources/facility-pin-rlcp.png
+        buildPhase: resources
+      - path: Resources/facility-pin-rlcs.png
+        buildPhase: resources
+      - path: Resources/facility-pin-rlps.png
+        buildPhase: resources
+      - path: Resources/facility-pin-rcps.png
+        buildPhase: resources
+      - path: Resources/facility-pin-lcps.png
+        buildPhase: resources
+      - path: Resources/facility-pin-rlcps.png
+        buildPhase: resources
       # プライバシーマニフェスト（申請時に必須。UserDefaults は Required Reason API のため
       # 理由コード CA92.1 を宣言。フェーズ2で Firebase 等を入れたら収集データの申告も実態に合わせて更新する）
       - path: Resources/PrivacyInfo.xcprivacy

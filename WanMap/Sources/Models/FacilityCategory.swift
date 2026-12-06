@@ -52,6 +52,17 @@ enum FacilityCategory: String, CaseIterable, Equatable {
         }
     }
 
+    /// 複合ピン画像のファイル名に使う1文字コード（優先順 R＞L＞C＞P＞S の並び）。
+    var pinLetter: String {
+        switch self {
+        case .dogRun: return "r"
+        case .lodging: return "l"
+        case .cafe: return "c"
+        case .park: return "p"
+        case .shop: return "s"
+        }
+    }
+
     /// 単独ピン画像のリソース名（拡張子なし、Bundle.main のファイルリソース）。
     var pinResourceName: String {
         switch self {
@@ -133,6 +144,38 @@ enum FacilityMarkerLayout {
         case 2: return .twoSplit
         default: return .square(count: max(count, 3))
         }
+    }
+
+    /// 複合ピン画像のリソース名（拡張子なし）。カテゴリ集合（優先順ソート済み）→
+    /// 生成画像アセットの対応で、単独ピンと同じ画像ルックアップで表示する。
+    /// 1種は単独ピンを使うため nil。
+    static func compositePinResourceName(for sorted: [FacilityCategory]) -> String? {
+        guard sorted.count >= 2 else { return nil }
+        return "facility-pin-" + sorted.map(\.pinLetter).joined()
+    }
+
+    /// 複合ピンの全26通りのリソース名（2〜5種の全組み合わせ、優先順の並び）。
+    /// テストでアセットの網羅を固定するために使う。
+    static var allCompositePinResourceNames: [String] {
+        let ordered = FacilityCategory.allCases.sorted { $0.primaryPriority < $1.primaryPriority }
+        var names: [String] = []
+        for size in 2...ordered.count {
+            for combo in combinations(of: ordered, size: size) {
+                if let name = compositePinResourceName(for: combo) {
+                    names.append(name)
+                }
+            }
+        }
+        return names
+    }
+
+    private static func combinations(of items: [FacilityCategory], size: Int) -> [[FacilityCategory]] {
+        if size == 0 { return [[]] }
+        if items.isEmpty { return [] }
+        let head = items[0]
+        let tail = Array(items.dropFirst())
+        return combinations(of: tail, size: size - 1).map { [head] + $0 }
+            + combinations(of: tail, size: size)
     }
 
     /// 表示に使うカテゴリ。

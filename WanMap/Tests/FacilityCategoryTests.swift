@@ -91,6 +91,37 @@ final class FacilityCategoryTests: XCTestCase {
         XCTAssertEqual(FacilityMarkerLayout.displayCategories(from: f.markerCategories).count, 4)
     }
 
+    // MARK: - 複合ピンの画像対応表
+
+    func test複合ピン対応_カテゴリ集合からリソース名が決まる() {
+        XCTAssertEqual(
+            FacilityMarkerLayout.compositePinResourceName(for: [.dogRun, .lodging]),
+            "facility-pin-rl")
+        XCTAssertEqual(
+            FacilityMarkerLayout.compositePinResourceName(for: [.cafe, .park, .shop]),
+            "facility-pin-cps")
+        XCTAssertEqual(
+            FacilityMarkerLayout.compositePinResourceName(
+                for: [.dogRun, .lodging, .cafe, .park, .shop]),
+            "facility-pin-rlcps")
+        XCTAssertNil(FacilityMarkerLayout.compositePinResourceName(for: [.dogRun]))
+        XCTAssertNil(FacilityMarkerLayout.compositePinResourceName(for: []))
+    }
+
+    func test複合ピン対応_全26通りが揃う() {
+        let names = FacilityMarkerLayout.allCompositePinResourceNames
+        XCTAssertEqual(names.count, 26)
+        XCTAssertEqual(Set(names).count, 26)
+    }
+
+    func test複合ピン対応_施設のカテゴリから引ける() {
+        let f = facility(dogRun: "yes", memo: "ペットと泊まれるホテル")
+        XCTAssertEqual(f.markerCategories, [.dogRun, .lodging])
+        XCTAssertEqual(
+            FacilityMarkerLayout.compositePinResourceName(for: f.markerCategories),
+            "facility-pin-rl")
+    }
+
     // MARK: - ユーザー追加場所の対応
 
     func testUserPlaceKindのカテゴリ対応() {

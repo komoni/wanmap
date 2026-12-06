@@ -1,11 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// 施設マーカーの描画（本人の確定仕様 2026-12-06、v5でOK）。
+/// 施設マーカーの描画（本人の確定仕様 2026-12-06、v5でOK／複合は生成画像へ差し替え 2026-12-06）。
 /// - 1種：生成済みの単独ピン画像をそのまま使う
-/// - 2種：通常ピン（しずく形）を2分割（上＝主要を大きく、下＝第2）。枠は黒、中は白地
-/// - 3種以上：四角マークを要素数で分割。枠は黒、中は白地
-/// - シンボルは各カテゴリの色で、細い黒線の枠を付ける（小さいと分かりづらいため）
+/// - 2種以上：ちゃぴ生成の1枚シートから切り出した複合ピン画像を使う
+///   （2種＝通常ピンの2分割、3種以上＝四角マークを要素数で分割。枠は黒、中は白地、
+///   シンボルはカテゴリ色＋細い黒線の枠）。コード描画は画像が読めない時のフォールバックとして残す
 /// クラスタ表示は対象外（現状維持）。
 struct FacilityMarkerView: View {
     /// 主要の優先順でソート済みのカテゴリ
@@ -17,9 +17,9 @@ struct FacilityMarkerView: View {
         case .single:
             singlePin(display.first ?? .shop)
         case .twoSplit:
-            twoSplitPin(display)
+            compositePin(display, width: 36, height: 44) { twoSplitPin(display) }
         case .square:
-            squarePin(display)
+            compositePin(display, width: 46, height: 46) { squarePin(display) }
         }
     }
 
@@ -53,6 +53,36 @@ struct FacilityMarkerView: View {
         guard let url = Bundle.main.url(forResource: name, withExtension: "png"),
               let image = UIImage(contentsOfFile: url.path) else { return nil }
         pinImageCache[name] = image
+        return image
+    }
+
+    // MARK: - 複合ピン（生成画像。読めない時はコード描画へフォールバック）
+
+    private func compositePin<Fallback: View>(
+        _ display: [FacilityCategory], width: CGFloat, height: CGFloat,
+        @ViewBuilder fallback: () -> Fallback
+    ) -> some View {
+        Group {
+            if let name = FacilityMarkerLayout.compositePinResourceName(for: display),
+               let image = Self.compositeImage(named: name) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: width, height: height)
+                    .shadow(color: WanStyle.cocoa.opacity(0.28), radius: 2, x: 0, y: 1)
+            } else {
+                fallback()
+            }
+        }
+    }
+
+    private static var compositeImageCache: [String: UIImage] = [:]
+
+    static func compositeImage(named name: String) -> UIImage? {
+        if let cached = compositeImageCache[name] { return cached }
+        guard let url = Bundle.main.url(forResource: name, withExtension: "png"),
+              let image = UIImage(contentsOfFile: url.path) else { return nil }
+        compositeImageCache[name] = image
         return image
     }
 
