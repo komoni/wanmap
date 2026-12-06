@@ -7,9 +7,9 @@ import MapKit
 /// 仕様：
 /// - 初期表示は現在地優先。取れない時だけ日本全体（フォールバックは初回だけ）。
 ///   現在地が取れたら、現在地＋最寄りの施設数件が入る範囲へ自動で合わせる（P0-2、2026-12-05。
-///   範囲の計算は MapViewport）。範囲内に施設が1件も無い時は、次の操作へつなぐ
-///   案内（施設名で検索／近くの施設を探す）を出し、日付・時間帯で絞った予定が
+///   範囲の計算は MapViewport）。日付・時間帯で絞った予定が
 ///   ゼロの時は「この時間帯の予定なし」を別に出す。
+///   （範囲内に施設が無い時の案内カードは実機確認で不要と判断され撤去、2026-12-06）
 /// - 操作中に中心を勝手に戻さない。寄せるのは初回・現在地ボタン・友達レールタップ・検索候補タップの時だけ。
 /// - 施設マーカーは ClusterMap でクラスタリングする：引いた表示では密集地点を件数バッジに集約し、
 ///   拡大すると個別マーカーに戻る。個別マーカーはズームで切替：引いた表示は 🐶（ラン）／☕（カフェ）のみ、
@@ -221,13 +221,6 @@ struct DogMapView: View {
         mapPlans.filter { !$0.isPresence }.count
     }
 
-    /// 現在の表示範囲内にある施設・自分の場所の件数（P0-2の空状態判定）
-    private var visibleFacilityCount: Int {
-        let coordinates = pinnedFacilities.compactMap(\.coordinate)
-            + userPlaceStore.places.map(\.coordinate)
-        return MapViewport.count(in: currentRegion, of: coordinates)
-    }
-
     /// この画面のシートが1つでも開いているか（検索フォーカスの解除に使う）
     private var anySheetPresented: Bool {
         showYearSheet || showFriends || showSettings || showUserPlaceForm
@@ -276,7 +269,7 @@ struct DogMapView: View {
                     mapControlCluster
                 }
                 if !isPlacingUserPlace && searchResults.isEmpty && !searchFocused {
-                    // 範囲内に施設が無い時の案内と、絞り込み予定ゼロの表示（P0-2）
+                    // 絞り込み予定ゼロの表示と現在地なしの初期説明
                     mapNotices
                 }
                 if !isPlacingUserPlace && searchResults.isEmpty {
@@ -876,10 +869,9 @@ struct DogMapView: View {
                     Text("\(Self.timeString(presence.createdAt))から・あと\(Self.remainingString(remaining))")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
-                    // 発動中も実際の共有範囲が分かるようにする（P0-1）
-                    Text(PresenceVisibility.activeText(isSignedIn: authService.isSignedIn))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    // 共有範囲の2文目（activeText）は実機確認で不要と判断され
+                    // チップからは撤去（2026-12-06）。activeText 自体は
+                    // 「今ここ」ボタン下の表示で引き続き使う
                 }
                 Button {
                     fly(to: coordinate)
@@ -1012,24 +1004,11 @@ struct DogMapView: View {
         }
     }
 
-    /// 「近くの施設を探す」（P0-2の空状態の案内から）：現在地（無ければ
-    /// 表示中心）から最寄りの施設数件が入る範囲へ寄せる
-    private func showNearbyFacilities() {
-        let origin = location.currentFix?.coordinate ?? currentRegion.center
-        guard let region = MapViewport.nearbyRegion(
-            around: origin,
-            facilityCoordinates: pinnedFacilities.compactMap(\.coordinate)) else {
-            showStatus("表示できる施設がありません")
-            return
-        }
-        currentRegion = region
-        position = .region(region)
-        requestClusterReload()
-    }
-
-    /// 地図上部の案内（P0-2）：範囲内に施設が無い時は次の操作へつなぎ、
-    /// 日付・時間帯で絞った予定がゼロの時はそれとは別に1行出す。
-    /// どちらも無い時は出さない。
+    /// 地図上部の案内：日付・時間帯で絞った予定がゼロの時に1行出す。
+    /// 該当が無い時は出さない。
+    /// （範囲内に施設が無い時の案内カードと「近くの施設を探す」は
+    /// 実機確認で不要と判断され撤去、2026-12-06。MapViewport.nearbyRegion
+    /// 自体は汎用計算として残置し、単体テストで担保する）
     private var mapNotices: some View {
         VStack {
             VStack(spacing: 6) {
@@ -1041,30 +1020,6 @@ struct DogMapView: View {
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
                         .background(WanStyle.card.opacity(0.85), in: Capsule())
-                }
-                if visibleFacilityCount == 0 {
-                    VStack(spacing: 6) {
-                        Text("この範囲に表示できる施設はありません")
-                            .font(.caption)
-                            .bold()
-                            .foregroundStyle(WanStyle.cocoa)
-                        HStack(spacing: 8) {
-                            Button("施設名で検索") {
-                                searchFocused = true
-                            }
-                            .accessibilityIdentifier("mapEmptySearchButton")
-                            Button("近くの施設を探す") {
-                                showNearbyFacilities()
-                            }
-                            .accessibilityIdentifier("mapEmptyNearbyButton")
-                        }
-                        .font(.caption)
-                        .buttonStyle(.bordered)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .background(WanStyle.card.opacity(0.92), in: RoundedRectangle(cornerRadius: 10))
-                    .shadow(color: WanStyle.cocoa.opacity(0.25), radius: 2, x: 0, y: 1)
                 }
                 if filteredPlanCount == 0 {
                     Text(selectedBand == .allDay ? "この日の予定なし" : "この時間帯の予定なし")
