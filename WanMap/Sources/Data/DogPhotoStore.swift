@@ -105,7 +105,9 @@ final class DogPhotoStore {
     private(set) var myPhotoVersion: Int
 
     /// サーバーへのアップロード転送先（FriendService が開始時に設定する）。
-    /// 引数は（写真 Data・版数）。写真の取りやめは Data=nil で伝える
+    /// 引数は（写真 Data・版数）。Data=nil を送るのは clearMyPhoto
+    /// （利用者の「写真をやめる」明示操作）だけで、それがサーバー側の
+    /// 写真削除に繋がる唯一の経路（K2防御、2026-12-06）
     @ObservationIgnored var uploadHandler: ((Data?, Int) -> Void)?
 
     @ObservationIgnored private let documentsURL: URL
@@ -124,6 +126,12 @@ final class DogPhotoStore {
             ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         self.defaults = defaults
         myPhotoVersion = defaults.integer(forKey: Self.versionKey)
+        // K3確認（2026-12-06）：ファイルがあってもデコードに失敗すると
+        // myPhotoData も nil になるが、ファイル自体は消さない。同期側は
+        // 「データ無し＝何も書かない」（OwnPhotoSync）が K2防御で担保され、
+        // サーバーに写真があれば同値でも取り直せるため、写真が消える
+        // 方向には倒れない（壊れたデータを送り返す方が悪いので、
+        // デコードできないデータを myPhotoData へは入れない）
         if let data = try? Data(contentsOf: myPhotoFileURL),
            let image = UIImage(data: data) {
             myPhotoData = data

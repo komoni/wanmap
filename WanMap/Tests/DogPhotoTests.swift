@@ -205,6 +205,22 @@ final class DogPhotoTests: XCTestCase {
         XCTAssertEqual(store.myPhotoData, before, "写真がある時は同版数で上書きしないこと")
     }
 
+    func testStore_デコードできないファイルでは写真なし扱いだがファイルと版数は残る() throws {
+        // K3の固定（2026-12-06）：init でデコードに失敗すると myPhotoData も
+        // nil になるが、ファイル自体と版数は消えない。同期側はこの状態を
+        // OwnPhotoSync が .none（何も書かない）に倒すため、サーバーの写真が
+        // 消える方向には倒れない（OwnPhotoSyncTests で判断側を固定）
+        try Data("not-a-jpeg".utf8).write(to: documentsURL.appendingPathComponent("myDogPhoto.jpg"))
+        defaults.set(3, forKey: "wanmap.dogPhoto.version")
+        let store = makeStore()
+        XCTAssertNil(store.myPhoto)
+        XCTAssertNil(store.myPhotoData)
+        XCTAssertEqual(store.myPhotoVersion, 3, "版数は残ること")
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: documentsURL.appendingPathComponent("myDogPhoto.jpg").path),
+                      "デコード失敗でファイルまで消さないこと")
+    }
+
     // MARK: - 友達の写真キャッシュ
 
     func testStore_友達キャッシュは版数で引けて削除で消える() throws {

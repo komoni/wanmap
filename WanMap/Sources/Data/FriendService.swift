@@ -117,7 +117,15 @@ final class FriendService {
             Task { await self?.updateOwnDogProfile(breedId: breedId, colorId: colorId, dogName: dogName) }
         }
         dogPhotoStore.uploadHandler = { [weak self] data, version in
-            Task { await self?.uploadOwnPhoto(data: data, version: version) }
+            Task {
+                if let data {
+                    await self?.uploadOwnPhoto(data: data, version: version)
+                } else {
+                    // Data=nil は clearMyPhoto（利用者の「写真をやめる」明示操作）
+                    // からだけ届く。削除はこの経路でだけ行う（K2防御、2026-12-06）
+                    await self?.deleteOwnPhoto(version: version)
+                }
+            }
         }
         // 自分の犬情報の初期整合：写真は版数が進んでいる方を取り込み、
         // 名前・犬種・毛色は端末の設定をサーバーへ送る
@@ -584,38 +592,52 @@ final class FriendService {
         let snapshot = try? await ref.getDocument()
         let data = snapshot?.data()
         let serverVersion = data?["dogPhotoVersion"] as? Int ?? 0
-        if serverVersion > dogPhotoStore.myPhotoVersion {
-            if let photo = data?["dogPhoto"] as? Data {
-                dogPhotoStore.adoptServerPhoto(data: photo, version: serverVersion)
-            } else {
-                // サーバーでは取りやめ済み（版数だけ進んでいる）
-                dogPhotoStore.adoptServerVersion(serverVersion)
+        let serverPhoto = data?["dogPhoto"] as? Data
+        // 判断は OwnPhotoSync へ切り出し（K2防御：端末に写真データが無いのに
+        // 送ると削除に化ける分岐を構造的に塞ぎ、単体テストで固定する）
+        switch OwnPhotoSync.action(serverVersion: serverVersion,
+                                   hasServerPhoto: serverPhoto != nil,
+                                   localVersion: dogPhotoStore.myPhotoVersion,
+                                   hasLocalPhoto: dogPhotoStore.myPhoto != nil,
+                                   hasLocalPhotoData: dogPhotoStore.myPhotoData != nil) {
+        case .adoptServerPhoto:
+            if let serverPhoto {
+                dogPhotoStore.adoptServerPhoto(data: serverPhoto, version: serverVersion)
             }
-        } else if serverVersion == dogPhotoStore.myPhotoVersion,
-                  dogPhotoStore.myPhoto == nil,
-                  let photo = data?["dogPhoto"] as? Data {
-            // 版数は同値だが端末に写真が無い（ローカルファイル喪失等）：
-            // サーバーの写真を取り直す（2026-12-06、build 20実機確認の切り分け）
-            dogPhotoStore.adoptServerPhoto(data: photo, version: serverVersion)
-        } else if dogPhotoStore.myPhotoVersion > serverVersion || dogPhotoStore.myPhoto != nil {
-            await uploadOwnPhoto(data: dogPhotoStore.myPhotoData,
-                                 version: dogPhotoStore.myPhotoVersion)
+        case .adoptServerRemoval:
+            // サーバーでは取りやめ済み（版数だけ進んでいる）
+            dogPhotoStore.adoptServerVersion(serverVersion)
+        case .uploadLocalPhoto:
+            if let localData = dogPhotoStore.myPhotoData {
+                await uploadOwnPhoto(data: localData,
+                                     version: dogPhotoStore.myPhotoVersion)
+            }
+        case .none:
+            // 端末版数だけ先行し写真データが無い等：サーバーの写真を
+            // 消さないため、写真・版数とも何も書かない
+            break
         }
         await updateOwnDogProfile(breedId: store.me.breedId, colorId: store.me.dogColorId, dogName: store.me.dogName)
     }
 
-    /// 自分の写真を users 文書へ書く（取りやめは写真フィールドの削除で伝える）
-    private func uploadOwnPhoto(data: Data?, version: Int) async {
+    /// 自分の写真を users 文書へ書く。写真データ必須で、削除は含まない
+    private func uploadOwnPhoto(data: Data, version: Int) async {
+        await writeOwnPhotoField(data, version: version)
+    }
+
+    /// 自分の写真の取りやめを users 文書へ書く（写真フィールドの削除）。
+    /// 呼べるのは clearMyPhoto の明示操作からの経路だけ（K2防御、2026-12-06）
+    private func deleteOwnPhoto(version: Int) async {
+        await writeOwnPhotoField(FieldValue.delete(), version: version)
+    }
+
+    private func writeOwnPhotoField(_ photoField: Any, version: Int) async {
         guard let myUid else { return }
-        var fields: [String: Any] = [
+        let fields: [String: Any] = [
+            "dogPhoto": photoField,
             "dogPhotoVersion": version,
             "dogPhotoUpdatedAt": FieldValue.serverTimestamp(),
         ]
-        if let data {
-            fields["dogPhoto"] = data
-        } else {
-            fields["dogPhoto"] = FieldValue.delete()
-        }
         try? await Firestore.firestore().collection("users").document(myUid)
             .setData(fields, merge: true)
     }
