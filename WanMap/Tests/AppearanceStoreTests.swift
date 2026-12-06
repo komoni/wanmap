@@ -9,17 +9,26 @@ final class AppearanceStoreTests: XCTestCase {
 
     private var suiteName: String!
     private var defaults: UserDefaults!
+    /// カスタム飾り画像の保存先（テスト専用の一時ディレクトリ。実保存先には触らない）
+    private var documentsURL: URL!
 
     override func setUp() {
         super.setUp()
         suiteName = "AppearanceStoreTests-\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
+        documentsURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppearanceStoreTests-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: documentsURL, withIntermediateDirectories: true)
     }
 
     override func tearDown() {
         defaults.removePersistentDomain(forName: suiteName)
         defaults = nil
         suiteName = nil
+        if let documentsURL {
+            try? FileManager.default.removeItem(at: documentsURL)
+        }
+        documentsURL = nil
         super.tearDown()
     }
 
@@ -146,7 +155,94 @@ final class AppearanceStoreTests: XCTestCase {
         XCTAssertEqual(forced.decorationStyle, .waveOnly)
     }
 
+    // MARK: - カスタム飾り画像（2026-12-06、本人の指示：差し替えが全箇所へ連動する）
+
+    func testCustomDecoration_未設定の間はカスタム画像が無く解決は恐竜ハスキー() {
+        let store = AppearanceStore(defaults: defaults, documentsURL: documentsURL)
+        XCTAssertNil(store.customImage)
+        XCTAssertEqual(store.decorationStyle, .dino)
+        XCTAssertEqual(store.decorationImageChoice, .bundled("husky-dino-peek"))
+        XCTAssertEqual(store.decorationStyle.footerHeight, 64)
+    }
+
+    func testCustomDecoration_画像を設定するとカスタム選択になり全箇所の解決がカスタムになる() {
+        let store = AppearanceStore(defaults: defaults, documentsURL: documentsURL)
+        store.setCustomImage(makeTestImage())
+
+        XCTAssertNotNil(store.customImage)
+        XCTAssertEqual(store.decorationStyle, .custom)
+        XCTAssertEqual(defaults.string(forKey: "wanmap.appearance.decorationStyle"), "custom")
+        // 表示解決はフッター／カーテン背面で共通（decorationImageChoice）。
+        // カーテン側の解決でも同じカスタム画像がそのまま返ること
+        XCTAssertEqual(store.decorationImageChoice, .custom)
+        let curtain = RootView.curtainImage(for: store.decorationImageChoice,
+                                            customImage: store.customImage)
+        XCTAssertTrue(curtain === store.customImage)
+        // 端末内（保存先ディレクトリ）にファイルとして残っていること
+        let file = documentsURL.appendingPathComponent("decorationCustom.jpg")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    func testCustomDecoration_保存した画像と選択は再読み込みでも残る() {
+        let store = AppearanceStore(defaults: defaults, documentsURL: documentsURL)
+        store.setCustomImage(makeTestImage())
+
+        let reloaded = AppearanceStore(defaults: defaults, documentsURL: documentsURL)
+        XCTAssertEqual(reloaded.decorationStyle, .custom)
+        XCTAssertNotNil(reloaded.customImage)
+        XCTAssertEqual(reloaded.decorationImageChoice, .custom)
+    }
+
+    func testCustomDecoration_やめると画像が消えて既定の恐竜ハスキーに戻る() {
+        let store = AppearanceStore(defaults: defaults, documentsURL: documentsURL)
+        store.setCustomImage(makeTestImage())
+        store.clearCustomImage()
+
+        XCTAssertNil(store.customImage)
+        XCTAssertEqual(store.decorationStyle, .dino)
+        XCTAssertEqual(store.decorationImageChoice, .bundled("husky-dino-peek"))
+        let file = documentsURL.appendingPathComponent("decorationCustom.jpg")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+
+        let reloaded = AppearanceStore(defaults: defaults, documentsURL: documentsURL)
+        XCTAssertEqual(reloaded.decorationStyle, .dino)
+        XCTAssertNil(reloaded.customImage)
+    }
+
+    func testCustomDecoration_カスタム保存値でも画像ファイルが無ければ恐竜ハスキーに倒れる() {
+        // 保存値だけ「カスタム」で画像が無い（ファイル喪失等）状態
+        defaults.set("custom", forKey: "wanmap.appearance.decorationStyle")
+        let store = AppearanceStore(defaults: defaults, documentsURL: documentsURL)
+        XCTAssertEqual(store.decorationStyle, .custom)
+        XCTAssertNil(store.customImage)
+        // 飾りが消えたように見せず、既定の恐竜ハスキーが出る解決になる
+        XCTAssertEqual(store.decorationImageChoice, .bundled("husky-dino-peek"))
+        XCTAssertNotNil(RootView.curtainImage(for: store.decorationImageChoice,
+                                              customImage: store.customImage))
+    }
+
+    func testCustomDecoration_プリセットへ切り替えても画像は残りカスタムへ戻すと使える() {
+        // 画像を設定した後にプリセットへ切り替えても画像自体は残る
+        // （削除の経路は「カスタム画像をやめる」だけ）
+        let store = AppearanceStore(defaults: defaults, documentsURL: documentsURL)
+        store.setCustomImage(makeTestImage())
+        store.decorationStyle = .compact
+        XCTAssertEqual(store.decorationImageChoice, .bundled("husky-calm-face"))
+        XCTAssertNotNil(store.customImage)
+        store.decorationStyle = .custom
+        XCTAssertEqual(store.decorationImageChoice, .custom)
+    }
+
     // MARK: - ヘルパー
+
+    /// カスタム画像用の単色テスト画像
+    private func makeTestImage() -> UIImage {
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 48, height: 32))
+        return renderer.image { context in
+            UIColor.systemRed.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 48, height: 32))
+        }
+    }
 
     private func assertColor(_ color: Color, hex: UInt32, file: StaticString = #filePath, line: UInt = #line) {
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0

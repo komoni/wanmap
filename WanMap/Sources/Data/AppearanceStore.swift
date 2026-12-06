@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftUI
+import UIKit
 
 /// 見た目の比較案の置き場（デザイン・気持ちよさ第一弾）
 /// - 主ボタンの配色2案（コーラル／ココア）と、カレンダーヘッダーの
@@ -61,31 +62,77 @@ final class AppearanceStore {
         case compact
         /// 波帯だけ（犬は出さない）
         case waveOnly
+        /// カスタム画像（利用者が選んだ好きな画像に差し替える。
+        /// 本人の指示 2026-12-06：既定は全部恐竜ハスキーで、カスタムで
+        /// 差し替えた時に装飾の出る全箇所が連動して変わる形にする。
+        /// 画像本体は AppearanceStore が端末内（Documents）に保持する）
+        case custom
 
         var displayName: String {
             switch self {
             case .dino: return "恐竜ハスキー"
             case .compact: return "穏やかな顔"
             case .waveOnly: return "波だけ"
+            case .custom: return "カスタム画像"
             }
         }
 
-        /// フッターに出す犬の画像リソース名（波だけの時は nil）
+        /// フッターに出す犬の画像リソース名（波だけ・カスタムの時は nil。
+        /// カスタム画像は同梱リソースでなく customImage 側で解決する）
         var imageResourceName: String? {
             switch self {
             case .dino: return "husky-dino-peek"
             case .compact: return "husky-calm-face"
-            case .waveOnly: return nil
+            case .waveOnly, .custom: return nil
             }
         }
 
-        /// 装飾フッターの高さ（pt）
+        /// 装飾フッターの高さ（pt）。カスタム画像は既定の恐竜ハスキーと
+        /// 同じ64pt（差し替えても画面の組み立てが変わらないようにする）
         var footerHeight: CGFloat {
             switch self {
-            case .dino: return 64
+            case .dino, .custom: return 64
             case .compact: return 56
             case .waveOnly: return 26
             }
+        }
+    }
+
+    /// 飾り画像の表示解決（装飾が出る全箇所で共通の決め方）。
+    /// 表示側（カレンダー下フッター／タブ切り替えカーテン背面）は
+    /// どちらもこの解決だけを見て出し分けるため、カスタム画像への
+    /// 差し替えが全箇所へ一括で効く（2026-12-06、本人の指示）。
+    enum DecorationImageChoice: Equatable {
+        /// 同梱PNGを出す（リソース名）
+        case bundled(String)
+        /// 利用者のカスタム画像を出す（customImage を使う）
+        case custom
+        /// 画像を出さない（波だけ）
+        case none
+
+        /// 同梱PNGの時のリソース名。それ以外は nil
+        var bundledResourceName: String? {
+            if case .bundled(let name) = self { return name }
+            return nil
+        }
+    }
+
+    /// 現在の飾り設定で出す画像の解決。
+    /// カスタム選択でも画像が未設定・読み込めない時は、既定の
+    /// 恐竜ハスキーに倒す（飾りが消えたように見える状態を作らない）
+    var decorationImageChoice: DecorationImageChoice {
+        switch decorationStyle {
+        case .waveOnly:
+            return .none
+        case .custom:
+            return customImage != nil
+                ? .custom
+                : .bundled(DecorationStyle.dino.imageResourceName ?? "husky-dino-peek")
+        case .dino, .compact:
+            if let name = decorationStyle.imageResourceName {
+                return .bundled(name)
+            }
+            return .none
         }
     }
 
@@ -98,6 +145,17 @@ final class AppearanceStore {
     private static let decorationStyleKey = "wanmap.appearance.decorationStyle"
 
     private let defaults: UserDefaults
+
+    /// カスタム飾り画像の保存先（端末内 Documents。犬の写真と同じ置き場）
+    @ObservationIgnored private let documentsURL: URL
+
+    /// 利用者が選んだカスタム飾り画像（未設定は nil）。
+    /// 端末内にだけ保存し、サーバーへは送らない
+    private(set) var customImage: UIImage?
+
+    private var customImageFileURL: URL {
+        documentsURL.appendingPathComponent("decorationCustom.jpg")
+    }
 
     /// 選択中の配色案。変更したら即 UserDefaults に保存する
     var buttonVariant: ButtonVariant {
@@ -114,8 +172,21 @@ final class AppearanceStore {
         didSet { defaults.set(decorationStyle.rawValue, forKey: Self.decorationStyleKey) }
     }
 
-    init(defaults: UserDefaults = .standard, launchArguments: [String] = []) {
+    init(defaults: UserDefaults = .standard, documentsURL: URL? = nil,
+         launchArguments: [String] = []) {
         self.defaults = defaults
+        self.documentsURL = documentsURL
+            ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        // カスタム飾り画像は起動時に端末内の保存から読み戻す。
+        // ファイルが無い・壊れている時は nil のままで、表示解決側が
+        // 既定の恐竜ハスキーに倒す（decorationImageChoice）
+        if let data = try? Data(contentsOf: self.documentsURL
+                .appendingPathComponent("decorationCustom.jpg")),
+           let image = UIImage(data: data) {
+            customImage = image
+        } else {
+            customImage = nil
+        }
         let savedVariant = defaults.string(forKey: Self.buttonVariantKey)
             .flatMap(ButtonVariant.init(rawValue:)) ?? Self.defaultButtonVariant
         let savedLayout = defaults.string(forKey: Self.headerLayoutKey)
@@ -129,6 +200,30 @@ final class AppearanceStore {
             .flatMap(DecorationStyle.init(rawValue:)) ?? Self.defaultDecorationStyle
         decorationStyle = Self.argumentValue(named: "-wmDecoration", in: launchArguments)
             .flatMap(DecorationStyle.init(rawValue:)) ?? savedDecoration
+    }
+
+    // MARK: - カスタム飾り画像
+
+    /// カスタム画像を設定・差し替える（写真ライブラリで選んだ画像を渡す）。
+    /// 加工して端末内へ保存し、飾りの選択も「カスタム画像」へ切り替える。
+    /// 加工・保存に失敗した時は、選択も画像も変えない（中途半端な
+    /// 「カスタムなのに画像が無い」状態を新規には作らない）
+    func setCustomImage(_ image: UIImage) {
+        guard let data = DecorationImageProcessor.jpegData(from: image),
+              let processed = UIImage(data: data) else { return }
+        try? data.write(to: customImageFileURL, options: .atomic)
+        customImage = processed
+        decorationStyle = .custom
+    }
+
+    /// カスタム画像をやめる。画像を端末から消し、カスタム選択中だった
+    /// 場合は既定の恐竜ハスキーへ戻す（既定に戻す導線）
+    func clearCustomImage() {
+        try? FileManager.default.removeItem(at: customImageFileURL)
+        customImage = nil
+        if decorationStyle == .custom {
+            decorationStyle = .dino
+        }
     }
 
     /// 主ボタンの地色（案で切り替わる唯一の色。文字は常に白）
@@ -150,5 +245,59 @@ final class AppearanceStore {
             }
         }
         return nil
+    }
+}
+
+/// カスタム飾り画像の加工（端末内保存専用、2026-12-06）。
+/// 犬の写真（DogPhotoProcessor）と同じ考え方で、向きを正規化してから
+/// 保存する。こちらはサーバー送信が無いため容量上限でなく表示解像度で
+/// 決める：飾りの最大表示はカーテン背面の高さ170pt（@3xで510px）なので、
+/// 長辺1024pxあれば十分で、それ以上は端末に置くだけ無駄になる。
+enum DecorationImageProcessor {
+    /// 保存時の長辺の上限（px）
+    static let maxPixelDimension: CGFloat = 1024
+
+    /// 向きを正し、長辺が上限を超える場合は縮小して JPEG にする
+    static func jpegData(from image: UIImage) -> Data? {
+        guard let normalized = uprightImage(image) else { return nil }
+        let longest = max(normalized.size.width, normalized.size.height)
+        if longest > maxPixelDimension {
+            let scale = maxPixelDimension / longest
+            let size = CGSize(width: floor(normalized.size.width * scale),
+                              height: floor(normalized.size.height * scale))
+            guard let resized = resized(normalized, to: size) else { return nil }
+            return encode(resized)
+        }
+        return encode(normalized)
+    }
+
+    private static func encode(_ image: UIImage) -> Data? {
+        for quality in [0.85, 0.7, 0.5] {
+            if let data = image.jpegData(compressionQuality: quality) {
+                return data
+            }
+        }
+        return nil
+    }
+
+    /// 向きを正し、scale 1 のビットマップとして描き直す
+    /// （DogPhotoProcessor の正規化と同じ形）
+    private static func uprightImage(_ image: UIImage) -> UIImage? {
+        if image.imageOrientation == .up, image.scale == 1 { return image }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: image.size, format: format)
+        return renderer.image { _ in
+            image.draw(in: CGRect(origin: .zero, size: image.size))
+        }
+    }
+
+    private static func resized(_ image: UIImage, to size: CGSize) -> UIImage? {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
+        return renderer.image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
     }
 }

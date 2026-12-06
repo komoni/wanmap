@@ -304,6 +304,8 @@ struct RootView: View {
     /// - 恐竜ハスキー設定：husky-dino-peek／穏やかな顔設定：husky-calm-face
     /// - 波だけ設定：カーテン背面には波帯の置き場が無く、波だけを出すと
     ///   行き先案内パネルの形が崩れるため、犬も波も出さず案内ラベルだけにする
+    /// - カスタム画像設定：同梱リソースは無い（nil）。出す画像の解決は
+    ///   decorationImageChoice 側（下の curtainImage(for:customImage:)）が担う
     static func curtainImageResourceName(
         for style: AppearanceStore.DecorationStyle) -> String? {
         style.imageResourceName
@@ -316,11 +318,32 @@ struct RootView: View {
     static func curtainImage(
         for style: AppearanceStore.DecorationStyle) -> UIImage? {
         guard let name = curtainImageResourceName(for: style) else { return nil }
+        return curtainImage(named: name)
+    }
+
+    /// 同梱PNGを名前で読む（カーテン背面用。読み込めない場合は nil）
+    static func curtainImage(named name: String) -> UIImage? {
         if let cached = curtainImageCache[name] { return cached }
         guard let url = Bundle.main.url(forResource: name, withExtension: "png"),
               let image = UIImage(contentsOfFile: url.path) else { return nil }
         curtainImageCache[name] = image
         return image
+    }
+
+    /// 背面に出す画像の解決（フッターと共通の decorationImageChoice を使う。
+    /// カスタム選択時は利用者の画像をそのまま出し、全箇所連動させる。
+    /// 2026-12-06、本人の指示）
+    static func curtainImage(
+        for choice: AppearanceStore.DecorationImageChoice,
+        customImage: UIImage?) -> UIImage? {
+        switch choice {
+        case .bundled(let name):
+            return curtainImage(named: name)
+        case .custom:
+            return customImage
+        case .none:
+            return nil
+        }
     }
 
     /// 後ろの面：行き先ラベル＋装飾設定に応じた犬を、覗いている側に寄せて置く
@@ -349,7 +372,8 @@ struct RootView: View {
 
     private func curtainPanel(guide: CurtainGuide, shadowX: CGFloat) -> some View {
         VStack(spacing: 10) {
-            if let dino = Self.curtainImage(for: appearanceStore.decorationStyle) {
+            if let dino = Self.curtainImage(for: appearanceStore.decorationImageChoice,
+                                             customImage: appearanceStore.customImage) {
                 Image(uiImage: dino)
                     .resizable()
                     .scaledToFit()

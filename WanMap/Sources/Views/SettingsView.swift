@@ -44,6 +44,11 @@ struct SettingsView: View {
     @State private var showPhotoCrop = false
     /// 写真をやめる確認（破壊的操作のため .alert で出す。DEV_LESSONS 事例25）
     @State private var showPhotoClearConfirm = false
+    /// 飾りのカスタム画像の選択（PhotosPicker の提示と選択結果、2026-12-06）
+    @State private var showDecorationImagePicker = false
+    @State private var decorationPickerItem: PhotosPickerItem?
+    /// カスタム画像をやめる確認（保存した画像を消す操作のため .alert で出す。事例25）
+    @State private var showDecorationClearConfirm = false
 #if DEBUG
     /// テスト用サインイン（デバッグ専用）の入力欄
     @State private var testEmail = ""
@@ -289,6 +294,48 @@ struct SettingsView: View {
                         }
                     }
                     .accessibilityIdentifier("decorationStylePicker")
+                    // カスタム画像の選択はこの Picker を錨に提示する
+                    // （常時ある部品に付け、条件付きの行の出現と競合させない）
+                    .photosPicker(isPresented: $showDecorationImagePicker,
+                                  selection: $decorationPickerItem, matching: .images)
+                    .onChange(of: decorationPickerItem) { _, newItem in
+                        guard let newItem else { return }
+                        Task { @MainActor in
+                            if let data = try? await newItem.loadTransferable(type: Data.self),
+                               let image = UIImage(data: data) {
+                                appearanceStore.setCustomImage(image)
+                            }
+                            decorationPickerItem = nil
+                        }
+                    }
+                    // カスタム画像の導線（カスタム選択時だけ出す、2026-12-06）。
+                    // 選んだ画像はフッターとタブ切り替えカーテンの両方に効く
+                    if appearanceStore.decorationStyle == .custom {
+                        HStack {
+                            Text("カスタム画像")
+                            Spacer()
+                            if let image = appearanceStore.customImage {
+                                Image(uiImage: image)
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: 40, height: 40)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                            }
+                            Button(appearanceStore.customImage == nil ? "選ぶ" : "変更する") {
+                                showDecorationImagePicker = true
+                            }
+                            .accessibilityIdentifier("decorationCustomImageButton")
+                        }
+                        if appearanceStore.customImage != nil {
+                            Button("カスタム画像をやめる") {
+                                showDecorationClearConfirm = true
+                            }
+                            .accessibilityIdentifier("decorationCustomClearButton")
+                        }
+                        Text("選んだ画像が、カレンダーの飾りとタブ切り替えの飾りの両方に使われます。画像はこの端末の中にだけ保存されます。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 } header: {
                     Text("見た目")
                 } footer: {
@@ -538,6 +585,21 @@ struct SettingsView: View {
                 Button("キャンセル", role: .cancel) {}
             } message: {
                 Text("地図のチップは犬種アイコンの表示に戻ります。友達の画面でも写真は表示されなくなります。")
+            }
+            // 飾りを「カスタム画像」に切り替えて画像がまだ無い時は、
+            // そのまま写真を選ぶ所まで案内する（2026-12-06）
+            .onChange(of: appearanceStore.decorationStyle) { _, newStyle in
+                if newStyle == .custom, appearanceStore.customImage == nil {
+                    showDecorationImagePicker = true
+                }
+            }
+            .alert("カスタム画像をやめますか", isPresented: $showDecorationClearConfirm) {
+                Button("やめる", role: .destructive) {
+                    appearanceStore.clearCustomImage()
+                }
+                Button("キャンセル", role: .cancel) {}
+            } message: {
+                Text("選んだ画像はこの端末から消え、飾りは恐竜ハスキーに戻ります。")
             }
         }
     }

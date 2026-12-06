@@ -123,13 +123,18 @@ struct CalendarView: View {
                                 // 飾りは設定で変えられる（既定は恐竜
                                 // ハスキー。穏やかな顔と波だけも選べる。
                                 // 2026-12-06 実機確認の指摘で既定を恐竜
-                                // ハスキーへ戻した）
+                                // ハスキーへ戻した）。カスタム画像を選ぶと
+                                // 利用者の画像に差し替わる（出す画像の解決は
+                                // AppearanceStore.decorationImageChoice が
+                                // カーテン背面と共通で担う）
                                 DecorationFooterView(
                                     stage: appearanceStore.decorationStyle == .waveOnly
                                         ? .waveOnly : .full,
                                     height: appearanceStore.decorationStyle.footerHeight,
-                                    imageResourceName: appearanceStore.decorationStyle.imageResourceName
-                                        ?? "husky-dino-peek")
+                                    imageResourceName: appearanceStore.decorationImageChoice.bundledResourceName
+                                        ?? "husky-dino-peek",
+                                    customImage: appearanceStore.decorationImageChoice == .custom
+                                        ? appearanceStore.customImage : nil)
                                     .background(themeStore.canvasColor)
                             }
                         }

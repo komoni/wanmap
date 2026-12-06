@@ -84,6 +84,12 @@ struct DecorationFooterView: View {
     /// 出す犬の画像リソース名（既定は恐竜ハスキー。CalendarView が
     /// 飾りの設定に応じて差し替える。round2 P0-5）
     var imageResourceName: String = "husky-dino-peek"
+    /// 利用者のカスタム画像（カスタム選択時に CalendarView が渡す。
+    /// 2026-12-06、本人の指示）。ある時は同梱リソースより優先して出し、
+    /// 波帯から覗く見せ方（高さ＋12pt・下部を波に隠す）は同梱画像と
+    /// 同じ扱いにする。まばたきと頭わきのハート／キラキラは恐竜
+    /// ハスキー原画に合わせた専用の仕掛けのため、カスタム画像では出さない
+    var customImage: UIImage? = nil
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// まばたき中か（タップで一瞬だけ true になる）
@@ -98,6 +104,8 @@ struct DecorationFooterView: View {
     private static var imageCache: [String: UIImage] = [:]
 
     private var dogImage: UIImage? {
+        // カスタム画像が渡された時はそちらを出す（同梱リソースより優先）
+        if let customImage { return customImage }
         if let cached = Self.imageCache[imageResourceName] { return cached }
         guard let url = Bundle.main.url(forResource: imageResourceName, withExtension: "png"),
               let image = UIImage(contentsOfFile: url.path) else { return nil }
@@ -107,7 +115,7 @@ struct DecorationFooterView: View {
 
     /// まばたきのまぶた位置は恐竜ハスキー原画の目の実測値に合わせた
     /// 専用の仕掛けのため、恐竜ハスキーの時だけ有効にする
-    private var blinkEnabled: Bool { imageResourceName == "husky-dino-peek" }
+    private var blinkEnabled: Bool { customImage == nil && imageResourceName == "husky-dino-peek" }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -134,15 +142,19 @@ struct DecorationFooterView: View {
                                 }
                             }
                             .onTapGesture { if blinkEnabled { blink() } }
-                        // モックにあった小さなハートとキラキラ（犬の頭の近くにだけ）
-                        Image(systemName: "heart.fill")
-                            .font(.system(size: 13))
-                            .foregroundStyle(WanStyle.coral)
-                            .offset(x: 2, y: 4)
-                        Image(systemName: "sparkle")
-                            .font(.system(size: 10))
-                            .foregroundStyle(WanStyle.apricot)
-                            .offset(x: -34, y: -2)
+                        // モックにあった小さなハートとキラキラ（犬の頭の近くにだけ。
+                        // 位置は恐竜ハスキー原画に合わせた値のため、同梱画像の
+                        // 時だけ出す。カスタム画像では出さない）
+                        if customImage == nil {
+                            Image(systemName: "heart.fill")
+                                .font(.system(size: 13))
+                                .foregroundStyle(WanStyle.coral)
+                                .offset(x: 2, y: 4)
+                            Image(systemName: "sparkle")
+                                .font(.system(size: 10))
+                                .foregroundStyle(WanStyle.apricot)
+                                .offset(x: -34, y: -2)
+                        }
                     }
                     .padding(.trailing, 10)
                 }
