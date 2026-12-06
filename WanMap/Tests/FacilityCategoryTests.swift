@@ -34,7 +34,7 @@ final class FacilityCategoryTests: XCTestCase {
     }
 
     func testPark_文面キーワードで判定する() {
-        let f = facility(name: "中央公園ドッグラン", dogRun: "no")
+        let f = facility(dogRun: "no", name: "中央公園ドッグラン")
         XCTAssertTrue(f.markerCategories.contains(.park))
     }
 
