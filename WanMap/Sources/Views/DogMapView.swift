@@ -27,7 +27,7 @@ import MapKit
 /// - 日付切替はボタン式（横スクロール、今日から84日分）＋時間帯ボタン（終日／朝／昼／夜）。
 ///   地図が主役のため、この2つは地図の下（画面下部・タブバーの上）に置き、地図領域を最大化する。
 ///   選択中の日付はユーザー操作でのみ変わる。タイマー・位置取得・再表示などで勝手に戻す処理は置かない（強制リバート禁止）。
-/// - 友達レール（右端）：予定／presence を持つ人の小さなアイコン。タップでその人の地点へズーム15で飛ぶ。
+/// - 友達レール（右端）：「今いる犬」。出す範囲は RailScope（presence／今日かつ今の時間帯の予定のみ）で、タップでその人の地点へズーム15で飛ぶ。
 /// - 施設検索：候補タップではシートを開かず、ズーム15で地点へ寄るだけ。シートはマーカー／施設名タップの時だけ。
 /// - 地点登録：上部バーの＋から入る。地図の中心ピンで地点を決める方式（開始・終了でカメラは動かさない）。
 ///   追加した場所（UserPlace）は公式施設とは別枠で端末内に持ち、表示・検索では施設より優先して扱う。
@@ -173,20 +173,23 @@ struct DogMapView: View {
         }
     }
 
-    /// 友達レールに出す人：座標のある予定／presence を持つ人（personName 単位、端末内データのみ）。
-    /// 飛び先は presence があればその座標、無ければ今日以降で一番近い予定の座標（全部過去なら一番新しい予定）。
+    /// 友達レールに出す人：レールの範囲（RailScope、本人の決定 2026-12-06）に入る
+    /// 座標のある予定／presence を持つ人（personName 単位、端末内データのみ）。
+    /// 範囲は実時間基準で、選択中の日付には連動しない：presence のある人と、
+    /// 今日の予定で時間帯が今と一致する人（終日は常時）だけ。過去・未来の
+    /// 予定だけの人は出さない。飛び先は presence があればその座標、
+    /// 無ければ範囲内の予定（一番早いもの）の座標。
     private var mapPeople: [MapPerson] {
         let withCoord = planStore.activePlans.filter { $0.coordinate != nil }
+        // 範囲で絞ってからグループ化する（代表地点に範囲外の予定を選ばないため）
+        let inScope = RailScope.scoped(withCoord, now: Date())
         // 自分の予定は personName によらず「自分」へまとめる（PlanOwnership）。
         // 旧ビルドの予定は personName に犬の名前が入っており、そのままだと
         // 自分の犬が別人のチップとして出る（2026-12-06、build 20実機確認）
-        let grouped = PlanOwnership.grouped(withCoord, ownUid: authService.uid)
-        let today = Calendar.current.startOfDay(for: Date())
+        let grouped = PlanOwnership.grouped(inScope, ownUid: authService.uid)
         return grouped.compactMap { name, plans -> MapPerson? in
             let presence = plans.first { $0.isPresence }
-            let targetPlan = presence
-                ?? plans.filter { $0.date >= today }.min(by: { $0.date < $1.date })
-                ?? plans.max(by: { $0.date < $1.date })
+            let targetPlan = RailScope.representative(of: plans)
             guard let targetPlan, let coord = targetPlan.coordinate else { return nil }
             let isOwnGroup = name == PlanOwnership.ownGroupName
             // チップの見た目は代表の予定（サーバー由来があればそれ）で解決する。

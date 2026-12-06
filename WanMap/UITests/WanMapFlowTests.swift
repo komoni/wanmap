@@ -611,11 +611,11 @@ final class WanMapFlowTests: XCTestCase {
                       "地図が表示されませんでした")
         Thread.sleep(forTimeInterval: 2)
         selectMapDay(on: first1)
-        // 友達レールは座標のある予定から組み立てられる。チップの既定が
-        // 犬種アイコン表示になったため（実機フィードバック3、2026-11-14）、
-        // レールのボタンは犬の名前をアクセシビリティラベルに持つので名前で探す
-        XCTAssertTrue(app.buttons["ハス太"].waitForExistence(timeout: 10),
-                      "地図の友達レールに登録した犬が出ませんでした")
+        // 友達レール（今いる犬）は実時間の範囲だけを出す（本人の決定、2026-12-06）：
+        // ハス太の予定は未来（来月以降）の定例だけなので、未来の日を選んでも
+        // レールには出ない。従来は日付を絞らず出ていたのが不具合だった。
+        XCTAssertFalse(app.buttons["ハス太"].waitForExistence(timeout: 3),
+                       "未来の予定だけの犬が友達レールに出てしまいました")
         attachScreenshot("demo-aichi-04-map")
 
         // --- 再起動：終了してもう一度開くと、登録と単回変更がそのまま残る ---
