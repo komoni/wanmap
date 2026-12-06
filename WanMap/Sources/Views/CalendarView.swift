@@ -178,21 +178,24 @@ struct CalendarView: View {
         // 1段／2段（補助操作を下段へ）。既定は2段＋コーラル（2026-11-07に本人が選択）。
         //
         // 幅の予算（iPhone 16 Pro＝402pt、画面の横余白12を引いた帯の内寸は
-        // 1段＝370pt／2段＝358pt）：全要素を並べると簡単に溢れ、圧縮抵抗の低い
+        // 1段＝374pt／2段・1行目＝366pt）：全要素を並べると簡単に溢れ、圧縮抵抗の低い
         // タイトルから潰れて消える（CI #49で確認。顔画像は後に本人の指示で撤去）。
-        // そのためタイトルは fixedSize＋layoutPriority で保護し、
-        // 幅の調整はヘッダー内に限る（タップ枠は高さ44pt維持で幅だけ詰める、
+        // タイトルは CalendarTitleLayout の固定幅（2桁月の実寸）＋layoutPriority で
+        // 保護し、幅の調整はヘッダー内に限る（タップ枠は高さ44pt維持で幅だけ詰める、
         // Picker幅、帯の内側余白、今日ボタンの内側余白）。
-        // 1段の内訳目安：今日約45＋クラスタ約167＋Picker 56＋補助約94＝約362pt。
+        // 固定幅化でタイトルが従来の縮小表示より広がる分は、シェブロン／補助の
+        // タップ枠幅・Picker幅・Spacer最小幅・内側余白を詰めて吸収する
+        // （2026-12-06、build 20実機確認の指摘）。
+        // 1段の内訳目安：今日約46＋クラスタ約178＋Picker 52＋補助約82＋余白＝約362pt。
         Group {
             if appearanceStore.headerLayout == .stacked {
                 VStack(spacing: 2) {
                     HStack(spacing: 2) {
                         todayButton
-                        Spacer(minLength: 8)
+                        Spacer(minLength: 4)
                         monthNavCluster(compact: false)
-                        Spacer(minLength: 8)
-                        monthYearPicker(width: 84)
+                        Spacer(minLength: 4)
+                        monthYearPicker(width: 72)
                     }
                     HStack(spacing: 8) {
                         // 2段目の左側は飾りの空き地にせず、今日の予定の
@@ -205,22 +208,23 @@ struct CalendarView: View {
                         auxButtons(compact: false)
                     }
                 }
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 6)
             } else {
                 HStack(spacing: 0) {
                     todayButton
-                    Spacer(minLength: 8)
+                    Spacer(minLength: 4)
                     monthNavCluster(compact: true)
-                    Spacer(minLength: 8)
-                    monthYearPicker(width: 56)
+                    Spacer(minLength: 4)
+                    monthYearPicker(width: 52)
                     auxButtons(compact: true)
                 }
-                .padding(.horizontal, 4)
+                .padding(.horizontal, 2)
             }
         }
         // ヘッダーカードの幅は月によって変えない（round2 P0-6）：
         // 左右余白は外側の 12pt で固定し、カード自体は常に全幅にする。
-        // タイトルが長い月はタイトル側が最小縮小率まで縮んで1行に収まる
+        // タイトルは縮小させず、表示領域自体を2桁月の実寸幅で固定する
+        // （CalendarTitleLayout。2026-12-06、build 20実機確認の指摘）
         .frame(maxWidth: .infinity)
         .padding(.vertical, 4)
         .background {
@@ -241,7 +245,7 @@ struct CalendarView: View {
         Button("今日") { setMonth(Date()); showYear = false }
             .buttonStyle(WanPrimaryButtonStyle(
                 fill: effectiveAccent,
-                horizontalPadding: 8, verticalPadding: 6))
+                horizontalPadding: 6, verticalPadding: 6))
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
     }
@@ -284,7 +288,7 @@ struct CalendarView: View {
 
     /// 年月タイトル＋前後月。
     /// compact＝1段用（タップ枠の幅・タイトルを詰める）。
-    /// タイトルは fixedSize＋layoutPriority で圧縮から守る
+    /// タイトルは固定幅＋layoutPriority で圧縮から守る
     /// （潰れるくらいなら周りの余白が先に詰まるようにする）。
     private func monthNavCluster(compact: Bool) -> some View {
         // 年月表示と前後マークは本人の指示で従来の1.5倍サイズ（2026-11-14）
@@ -299,12 +303,13 @@ struct CalendarView: View {
             // アイコンのみのボタンはUIテストから確実に押せるよう識別子を付ける（見た目・挙動は不変）
             .accessibilityIdentifier("calendarPrevMonthButton")
             Button { showMonthPicker = true } label: {
+                // 表示領域は2桁月の実寸幅で固定し、縮小はしない
+                // （CalendarTitleLayout。表示文字列は1桁月は1桁のまま）
                 Text(headerTitle)
-                    .font(.system(size: compact ? 23 : 26, weight: .semibold))
+                    .font(.system(size: CalendarTitleLayout.fontSize(compact: compact), weight: .semibold))
                     .foregroundStyle(themeStore.dayTextColor)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(width: CalendarTitleLayout.reservedWidth(compact: compact))
             }
             .buttonStyle(WanPressButtonStyle())
             .layoutPriority(2)
@@ -786,18 +791,16 @@ struct CalendarView: View {
 }
 
 /// ヘッダー専用のタップ領域。共通の wanTapTarget（44×44pt）は地図画面でも
-/// 使うため変えず、ヘッダーでは compact 時に幅だけ30ptへ詰める（高さ44ptは維持）。
+/// 使うため変えず、ヘッダーでは幅だけ詰める（高さ44ptは維持）。
+/// 幅はタイトル固定幅化（2026-12-06）に合わせて再配分した：
+/// 1段＝26pt／2段＝36pt。アイコン自体の幅（25〜26pt）より狭くはしない。
 private struct HeaderTapTarget: ViewModifier {
     let compact: Bool
 
     func body(content: Content) -> some View {
-        if compact {
-            content
-                .frame(minWidth: 30, minHeight: 44)
-                .contentShape(Rectangle())
-        } else {
-            content.wanTapTarget()
-        }
+        content
+            .frame(minWidth: compact ? 26 : 36, minHeight: 44)
+            .contentShape(Rectangle())
     }
 }
 

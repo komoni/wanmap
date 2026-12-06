@@ -363,6 +363,63 @@ final class WanMapScreenshotTests: XCTestCase {
         attachScreenshot("settings-photo-chip")
     }
 
+    // MARK: - タイトル固定幅（2026-12-06、build 20実機確認の指摘）
+
+    /// ⑲ 2段レイアウト：12月と1月でタイトル幅が変わらず、両月とも
+    /// ヘッダー要素が画面内に収まること
+    func test19_calendarTitleFixedWidthStacked() throws {
+        launchAndSettleOnCalendar()
+        verifyTitleFixedWidth(layout: "2段")
+    }
+
+    /// ⑳ 1段レイアウト：同上（起動引数で1段を強制）
+    func test20_calendarTitleFixedWidthStandard() throws {
+        app.launchArguments += ["-wmHeaderLayout", "standard"]
+        launchAndSettleOnCalendar()
+        verifyTitleFixedWidth(layout: "1段")
+    }
+
+    /// 表示中の月を12月→1月へ送り、タイトルボタンの幅が一致することと、
+    /// 両月でヘッダー要素が画面内に収まることを確認する
+    private func verifyTitleFixedWidth(layout: String) {
+        let gregorian = Calendar(identifier: .gregorian)
+        let year = gregorian.component(.year, from: Date())
+        var displayed = Date()
+
+        navigateCalendarTitle(toMonth: 12, year: year, displayedMonth: &displayed)
+        assertHeaderElementsInsideWindow("\(layout)・12月")
+        let decemberWidth = app.buttons["calendarTitleButton"].frame.width
+        attachScreenshot("calendar-title-december-\(layout == "1段" ? "standard" : "stacked")")
+
+        navigateCalendarTitle(toMonth: 1, year: year, displayedMonth: &displayed)
+        assertHeaderElementsInsideWindow("\(layout)・1月")
+        let januaryWidth = app.buttons["calendarTitleButton"].frame.width
+        attachScreenshot("calendar-title-january-\(layout == "1段" ? "standard" : "stacked")")
+
+        XCTAssertEqual(januaryWidth, decemberWidth, accuracy: 1.0,
+                       "タイトル幅が月で変わっています（\(layout)）: 12月 \(decemberWidth) / 1月 \(januaryWidth)")
+    }
+
+    /// カレンダーの表示月を target の月まで送る／戻し、見出しで到達を確認する
+    /// （フローテストの navigateCalendar と同じ型）
+    private func navigateCalendarTitle(toMonth month: Int, year: Int, displayedMonth: inout Date) {
+        let gregorian = Calendar(identifier: .gregorian)
+        let from = gregorian.dateComponents([.year, .month], from: displayedMonth)
+        var delta = (year - (from.year ?? year)) * 12 + (month - (from.month ?? month))
+        while delta > 0 {
+            app.buttons["calendarNextMonthButton"].tap()
+            delta -= 1
+        }
+        while delta < 0 {
+            app.buttons["calendarPrevMonthButton"].tap()
+            delta += 1
+        }
+        displayedMonth = gregorian.date(from: DateComponents(year: year, month: month, day: 1)) ?? displayedMonth
+        let title = "\(year)年\(month)月"
+        XCTAssertTrue(app.buttons[title].waitForExistence(timeout: 10),
+                      "カレンダーの見出しが \(title) になりませんでした")
+    }
+
     // MARK: - 共通処理
 
     /// 実行日の年月から、カレンダーの年月タイトル（例「2026年12月」）を
@@ -398,6 +455,8 @@ final class WanMapScreenshotTests: XCTestCase {
         assertInside(app.buttons["calendarPrevMonthButton"], "前月ボタン")
         assertInside(app.buttons["calendarNextMonthButton"], "次月ボタン")
         assertInside(app.buttons["calendarSettingsButton"], "設定ボタン")
+        assertInside(app.buttons["calendarStoryImportButton"], "取り込みボタン")
+        assertInside(app.buttons["calendarFriendsButton"], "友達ボタン")
 
         // 年月タイトル（例「2026年11月」）。タイトルは年月ピッカーを開く
         // ボタンになった（2026-11-19）ためボタンとして探す。カレンダー画面で
