@@ -11,6 +11,9 @@ import MapKit
 ///   ゼロの時は「この時間帯の予定なし」を別に出す。
 ///   （範囲内に施設が無い時の案内カードは実機確認で不要と判断され撤去、2026-12-06）
 /// - 操作中に中心を勝手に戻さない。寄せるのは初回・現在地ボタン・友達レールタップ・検索候補タップの時だけ。
+/// - 方角は強制しない（2026-12-06、本人の指示）：初期表示は北が上を既定とし、利用者が回転で付けた
+///   方角はプログラム移動（現在地／クラスタ／レール・検索）でも保つ。北へ戻すのはコンパスの
+///   明示操作だけ（中心・ズームは変えず方角だけをアニメーションで戻す）。計算は MapHeading。
 /// - 施設マーカーは ClusterMap でクラスタリングする：引いた表示では密集地点を件数バッジに集約し、
 ///   拡大すると個別マーカーに戻る。個別マーカーはズームで切替：引いた表示は 🐶（ラン）／☕（カフェ）のみ、
 ///   拡大（ズーム13以上）で施設名も。クラスタは施設名が出るズームより手前で必ず解けるよう、
@@ -64,6 +67,10 @@ struct DogMapView: View {
     @State private var didApplyMapFallback = false
     /// 地図の方位（コンパス表示用）。カメラ確定時に取り込む
     @State private var mapHeading: Double = 0
+    /// カメラ確定時のカメラ実物（中心・距離・方角・ピッチ）。
+    /// プログラム移動で方角を保つために使う（MapHeading 参照：
+    /// region 指定は方角を持たず、移動のたびに北へ戻してしまう）
+    @State private var currentCamera: MapCamera?
     /// 位置情報が拒否されている時の案内を出したか（地図を開くたびには出さない）
     @State private var didShowDeniedHint = false
     @State private var statusMessage: String?
@@ -496,7 +503,8 @@ struct DogMapView: View {
         }
         .onMapCameraChange(frequency: .onEnd) { context in
             currentRegion = context.region
-            mapHeading = context.camera.heading
+            currentCamera = context.camera
+            mapHeading = MapHeading.normalized(context.camera.heading)
             // ズーム13以上で施設名も表示する（プロトタイプの閾値13を踏襲）。
             // region の経度幅からズームレベルを換算する。
             let delta = context.region.span.longitudeDelta
@@ -1008,12 +1016,22 @@ struct DogMapView: View {
         // 現在地へ飛ぶ時は今の拡大率を保つ（実機フィードバック第2ラウンド：
         // 拡大したまま現在地へ移りたいのに初期の広さへ戻ってしまう、への対応）。
         // 日本全体表示のような極端に広い時だけ、従来の寄せ幅にする
-        let span = currentRegion.span.longitudeDelta <= 1.0
-            ? currentRegion.span
+        let oldSpan = currentRegion.span
+        let span = oldSpan.longitudeDelta <= 1.0
+            ? oldSpan
             : MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)
         let region = MKCoordinateRegion(center: coordinate, span: span)
         currentRegion = region
-        position = .region(region)
+        // 方角は利用者が付けた状態を保つ（region 指定は北へ戻してしまう。
+        // MapHeading 参照）。カメラ未確定の初回だけ region 指定（北が上）
+        if let camera = currentCamera {
+            position = .camera(MapHeading.cameraPreservingHeading(
+                from: camera, center: coordinate,
+                newSpanLongitudeDelta: span.longitudeDelta,
+                currentSpanLongitudeDelta: oldSpan.longitudeDelta))
+        } else {
+            position = .region(region)
+        }
     }
 
     /// 初回表示専用（P0-2）：現在地＋最寄りの施設数件が入る範囲へ合わせる。
@@ -1064,20 +1082,38 @@ struct DogMapView: View {
     }
 
     /// 明示操作専用：ズーム15相当まで寄せる（友達レール・検索候補のタップ時だけ呼ぶ）
+    /// 方角は利用者が付けた状態を保つ（MapHeading 参照）
     private func fly(to coordinate: CLLocationCoordinate2D) {
+        let oldSpan = currentRegion.span
         let region = MKCoordinateRegion(center: coordinate,
                                         span: MKCoordinateSpan(latitudeDelta: 0.011, longitudeDelta: 0.011))
         currentRegion = region
-        position = .region(region)
+        if let camera = currentCamera {
+            position = .camera(MapHeading.cameraPreservingHeading(
+                from: camera, center: coordinate,
+                newSpanLongitudeDelta: region.span.longitudeDelta,
+                currentSpanLongitudeDelta: oldSpan.longitudeDelta))
+        } else {
+            position = .region(region)
+        }
     }
 
     /// 明示操作専用：クラスタタップで現在の表示幅の約4割まで寄せる（下限はズーム15相当）
+    /// 方角は利用者が付けた状態を保つ（MapHeading 参照）
     private func zoomIn(on coordinate: CLLocationCoordinate2D) {
-        let delta = max(currentRegion.span.longitudeDelta * 0.4, 0.011)
+        let oldSpan = currentRegion.span
+        let delta = max(oldSpan.longitudeDelta * 0.4, 0.011)
         let region = MKCoordinateRegion(center: coordinate,
                                         span: MKCoordinateSpan(latitudeDelta: delta, longitudeDelta: delta))
         currentRegion = region
-        position = .region(region)
+        if let camera = currentCamera {
+            position = .camera(MapHeading.cameraPreservingHeading(
+                from: camera, center: coordinate,
+                newSpanLongitudeDelta: delta,
+                currentSpanLongitudeDelta: oldSpan.longitudeDelta))
+        } else {
+            position = .region(region)
+        }
     }
 
     // MARK: - 施設クラスタリング（ClusterMap）
@@ -1514,8 +1550,16 @@ struct DogMapView: View {
     /// 方位はカメラ確定時（onMapCameraChange の .onEnd）に取り込む
     private var compassButton: some View {
         Button {
-            // リージョン指定に戻すと方位は北（0度）へ戻る
-            position = .region(currentRegion)
+            // 方角だけを北（0度）へアニメーションで戻す。中心・ズーム
+            // （距離）・ピッチは変えない（MapHeading.cameraFacingNorth）。
+            // カメラ未確定の時は従来どおり region 指定（北が上）へ戻す
+            withAnimation(.easeInOut(duration: reduceMotion ? 0 : 0.3)) {
+                if let camera = currentCamera {
+                    position = .camera(MapHeading.cameraFacingNorth(from: camera))
+                } else {
+                    position = .region(currentRegion)
+                }
+            }
             mapHeading = 0
         } label: {
             ZStack {
