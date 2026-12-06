@@ -1,6 +1,7 @@
 import CoreLocation
 import Foundation
 import MapKit
+import SwiftUI
 
 /// 地図の方角（heading）の扱い（本人の指示、2026-12-06）。
 ///
