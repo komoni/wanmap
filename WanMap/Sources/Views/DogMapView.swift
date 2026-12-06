@@ -643,8 +643,14 @@ struct DogMapView: View {
     /// 表示名から AppUser を引く（端末内モックの範囲：自分・友達・仮想ユーザー）。
     private func user(forPersonName name: String) -> AppUser? {
         if friendStore.me.displayName == name { return friendStore.me }
-        return friendStore.relations.map(\.user).first { $0.displayName == name }
-            ?? FriendStore.mockDirectory.first { $0.displayName == name }
+        if let user = friendStore.relations.map(\.user).first(where: { $0.displayName == name }) {
+            return user
+        }
+#if DEBUG
+        return FriendStore.mockDirectory.first { $0.displayName == name }
+#else
+        return nil
+#endif
     }
 
     /// 予定の所有者を引く（写真・犬種の解決の入口、2026-12-01）。

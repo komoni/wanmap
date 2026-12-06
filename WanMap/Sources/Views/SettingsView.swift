@@ -446,6 +446,11 @@ struct SettingsView: View {
                     }
                 }
 #endif
+                Section("このアプリについて") {
+                    Link("プライバシーポリシー", destination: URL(string: "https://komoni.github.io/wanmap/privacy/")!)
+                    Link("利用規約", destination: URL(string: "https://komoni.github.io/wanmap/terms/")!)
+                    Link("サポート", destination: URL(string: "https://komoni.github.io/wanmap/support/")!)
+                }
             }
             .navigationTitle("設定")
             .onAppear { dogNameText = friendStore.me.dogName ?? "" }

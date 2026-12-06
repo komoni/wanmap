@@ -17,9 +17,7 @@ func friendDisplayName(_ user: AppUser) -> String {
     return user.displayName
 }
 
-/// 友達画面（モック）
-/// 実通信はまだ無い：検索・申請・承認はすべて端末内のモック動作で完結する。
-/// そのことは画面下部の注記で隠さず伝える。
+/// サインイン後はサーバーと連携する友達画面。
 struct FriendsView: View {
     @Environment(FriendStore.self) private var friendStore
     @Environment(BreedStore.self) private var breedStore
@@ -31,10 +29,14 @@ struct FriendsView: View {
     /// サーバー検索の入力は「wan-」固定で、後ろ6文字だけを打つ（修正バッチ4、2026-12-02）
     @State private var searchSuffix = ""
     @State private var showMyQR = false
+#if DEBUG
     @State private var showQRAdd = false
+#endif
     @State private var message: String?
     /// ブロックの確認対象（破壊的操作のため確認を挟む）
     @State private var blockTarget: AppUser?
+    @State private var reportTarget: AppUser?
+    @State private var reportService = UserFeedbackService()
     /// サーバー検索の状態（サインイン中だけ使う）
     @State private var serverSearch: ServerSearchState = .idle
 
@@ -81,7 +83,7 @@ struct FriendsView: View {
                 }
                 Section {
                     Text(serverMode
-                         ? "友達機能はサーバーと連携しています。申請や承認は実際に相手へ届きます。位置と予定の共有は次の段階で有効になります。"
+                         ? "友達機能はサーバーと連携しています。申請や承認は実際に相手へ届きます。位置と予定が見えるのは、承認し合った友達のうち「見せない」にしていない相手だけです。"
                          : "友達とつながるにはサインインが必要です。サインインしなくても、地図と予定はこの端末で使えます。位置と予定が見えるのは、友達のうち共有に同意した相手だけです（全員には見えません）。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -89,17 +91,42 @@ struct FriendsView: View {
             }
             .navigationTitle("友達")
             .toolbar {
+#if DEBUG
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showQRAdd = true } label: {
                         Image(systemName: "qrcode")
                     }
                 }
+#endif
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("閉じる") { dismiss() }
                 }
             }
             .sheet(isPresented: $showMyQR) { MyQRView() }
+#if DEBUG
             .sheet(isPresented: $showQRAdd) { QRAddView() }
+#endif
+            .confirmationDialog(
+                "このユーザーを通報しますか？",
+                isPresented: Binding(get: { reportTarget != nil },
+                                     set: { if !$0 { reportTarget = nil } }),
+                titleVisibility: .visible,
+                presenting: reportTarget
+            ) { user in
+                Button("通報する") {
+                    guard let uid = authService.uid else { return }
+                    Task {
+                        let sent = await reportService.submit(
+                            uid: uid, kind: .report,
+                            body: "ユーザーの通報：表示ID \(user.publicId)、表示名 \(user.displayName)（表示：\(friendDisplayName(user))）",
+                            attachDeviceInfo: false)
+                        message = sent ? "通報を送信しました" : "通報を送信できませんでした。もう一度お試しください"
+                    }
+                }
+                Button("キャンセル", role: .cancel) {}
+            } message: { user in
+                Text("\(friendDisplayName(user)) さんの表示IDと表示名を開発側へ送信します。")
+            }
             .confirmationDialog(
                 "ブロックしますか？",
                 isPresented: Binding(get: { blockTarget != nil },
@@ -143,6 +170,14 @@ struct FriendsView: View {
     /// サインインできる導線にする（設定画面まで戻らせない）。
     private var signInSection: some View {
         Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("サインインすると利用規約とプライバシーポリシーに同意したことになります")
+                HStack {
+                    Link("利用規約", destination: URL(string: "https://komoni.github.io/wanmap/terms/")!)
+                    Link("プライバシーポリシー", destination: URL(string: "https://komoni.github.io/wanmap/privacy/")!)
+                }
+            }
+            .font(.caption)
             Text("友達とつながるにはサインインが必要です")
                 .font(.headline)
             SignInWithAppleButton(.signIn) { request in
@@ -197,7 +232,7 @@ struct FriendsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                Text("このIDやQRコードを友達に送ると、アプリで友達になれます")
+                Text("このIDを相手に伝えて、友達画面の「友達を探す」で入力してもらうと友達申請できます")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -212,7 +247,19 @@ struct FriendsView: View {
         if serverMode {
             serverSearchSection
         } else {
+#if DEBUG
             localSearchSection
+#else
+            Section("友達を探す") {
+                Text("読み込み中です。しばらく待っても切り替わらない時は再試行してください")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Button("再試行") {
+                    Task { await authService.retryPendingSignInCheck() }
+                }
+                .disabled(authService.isBusy)
+            }
+#endif
         }
     }
 
@@ -322,7 +369,8 @@ struct FriendsView: View {
         }
     }
 
-    /// 未サインイン：端末内モックの検索（従来動作）
+#if DEBUG
+    /// デバッグ専用：端末内モックの検索
     private var localSearchSection: some View {
         Section("友達を探す") {
             HStack {
@@ -347,6 +395,8 @@ struct FriendsView: View {
         }
     }
 
+#endif
+
     /// 申請中（サーバー連携中だけ表示）
     private var outgoingSection: some View {
         Section("申請中") {
@@ -359,6 +409,7 @@ struct FriendsView: View {
             ForEach(outgoing) { relation in
                 HStack {
                     userRowLabel(relation.user)
+                    reportButton(for: relation.user)
                     Spacer()
                     Button("取り消す", role: .destructive) {
                         Task { await friendService.cancelOutgoing(toUid: relation.user.internalId) }
@@ -374,7 +425,11 @@ struct FriendsView: View {
             ForEach(friendStore.incomingRequests) { relation in
                 HStack {
                     userRowLabel(relation.user)
+                    reportButton(for: relation.user)
                     Spacer()
+                    Button("ブロック") { blockTarget = relation.user }
+                        .font(.caption)
+                        .buttonStyle(.borderless)
                     Button("承認") {
                         if serverMode {
                             Task {
@@ -412,6 +467,7 @@ struct FriendsView: View {
             ForEach(friendStore.friends) { relation in
                 HStack {
                     userRowLabel(relation.user)
+                    reportButton(for: relation.user)
                     Spacer()
                     Toggle("見せない",
                            isOn: hideFromMeBinding(store: friendStore,
@@ -425,6 +481,16 @@ struct FriendsView: View {
                     .buttonStyle(.bordered)
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func reportButton(for user: AppUser) -> some View {
+        if authService.uid != nil {
+            Button("通報") { reportTarget = user }
+                .font(.caption)
+                .buttonStyle(.borderless)
+                .disabled(reportService.isSending)
         }
     }
 
@@ -511,7 +577,7 @@ struct MyQRView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                Text("相手にこのQRを読んでもらうか、IDを入力してもらうと友達追加できます。")
+                Text("このIDを相手に伝えて、友達画面の「友達を探す」で入力してもらうと友達申請できます。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -527,6 +593,7 @@ struct MyQRView: View {
     }
 }
 
+#if DEBUG
 /// QR／コードで友達追加
 /// 読み取り側：このモック版にはカメラ読み取りは入っていないため、コード手入力で追加する。
 /// 仮想ユーザーのIDを一覧で見せるので、手入力の流れがそのまま動作確認できる。
@@ -620,6 +687,8 @@ struct QRAddView: View {
         }
     }
 }
+
+#endif
 
 /// ブロックした人の一覧（設定の「プライバシー・安全」から開く）。
 /// 解除だけを行う画面で、実データは友達画面と同じ FriendStore の1か所。

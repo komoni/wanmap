@@ -262,7 +262,7 @@ final class FriendService {
                   let status = data["status"] as? String else { continue }
             if status == "approved" {
                 healFriendship(with: fromUid)
-            } else if status == "pending" {
+            } else if status == "pending", !blockedTargets.contains(fromUid) {
                 let fromId = data["fromDisplayId"] as? String ?? ""
                 let fromName = data["fromDisplayName"] as? String ?? ""
                 let user = AppUser(internalId: fromUid,
@@ -390,7 +390,9 @@ final class FriendService {
 
     private func publish() {
         rebuildFriends()
-        store?.applyServerRelations(incomingRelations + outgoingRelations + friendRelations)
+        // blocks と申請の購読順に依存せず、ブロック反映時にも除外する。
+        let visibleIncoming = incomingRelations.filter { !blockedTargets.contains($0.user.internalId) }
+        store?.applyServerRelations(visibleIncoming + outgoingRelations + friendRelations)
         store?.applyServerBlocked(blockedUsers)
     }
 

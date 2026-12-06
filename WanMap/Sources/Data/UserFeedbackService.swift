@@ -15,6 +15,7 @@ final class UserFeedbackService {
     enum Kind: String, CaseIterable, Identifiable {
         case request
         case bug
+        case report
         case other
 
         var id: String { rawValue }
@@ -23,6 +24,7 @@ final class UserFeedbackService {
             switch self {
             case .request: return "要望"
             case .bug: return "不具合"
+            case .report: return "通報"
             case .other: return "その他"
             }
         }
