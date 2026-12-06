@@ -994,9 +994,10 @@ final class WanMapFlowTests: XCTestCase {
         openSettings()
 
         // チップの種類を「犬種アイコン」へ（Picker はメニュー形式）。
-        // 写真の設定行が増えて「自分の犬」セクションが伸びた分、ピッカーは
-        // 初期表示の遅延描画範囲の外に出た。List では画面外の行は階層に
-        // 存在しないため、スクロールしながら出現を待つ（事例22・23）
+        // ピッカーは「自分の犬」セクションの写真の項目の下にある
+        // （2026-12-06に旧「地図の表示」セクションから移設）。List では
+        // 画面外の行は階層に存在しないため、スクロールしながら出現を
+        // 待つ（事例22・23）
         let chipPicker = app.buttons["markerChipStylePicker"]
         var pickerAttempts = 0
         while !(chipPicker.exists && chipPicker.isHittable) && pickerAttempts < 8 {
@@ -1017,7 +1018,15 @@ final class WanMapFlowTests: XCTestCase {
         // キーボードのせいではなく、行ボタンの .plain＋Spacer で中央が
         // タップ判定外になっていたのが原因で、アプリ側で修正済み
         let breedLink = app.buttons["breedPickerLink"]
-        XCTAssertTrue(breedLink.waitForExistence(timeout: 10),
+        // 犬種の行はピッカーの下（名前の次）にあるため、ピッカー探索で
+        // 下げた位置からそのままでは階層に無いことがある。スクロール
+        // しながら出現（exists && isHittable）を待つ（事例22・23）
+        var breedAttempts = 0
+        while !(breedLink.exists && breedLink.isHittable) && breedAttempts < 6 {
+            app.swipeUp()
+            breedAttempts += 1
+        }
+        XCTAssertTrue(breedLink.exists && breedLink.isHittable,
                       "犬種の行が見つかりませんでした")
         breedLink.tap()
         XCTAssertTrue(app.navigationBars["犬種を選ぶ"].waitForExistence(timeout: 10),

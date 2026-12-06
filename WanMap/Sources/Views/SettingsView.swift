@@ -187,12 +187,25 @@ struct SettingsView: View {
                     // （round2 P0-9：条件なしに「友達の地図でも表示されます」と
                     // 書かれていて、未サインインでも公開されるように読めた。
                     // 対象が犬の写真であることも明示する）
-                    Text("写真を設定すると、地図の表示を「写真」にした時、自分の地図でこの犬の写真がチップに表示されます。友達の地図にこの犬の写真が表示されるのは、サインインして友達と共有している時だけです。")
+                    Text("写真を設定すると、下の「チップの種類」を「写真」にした時、自分の地図でこの犬の写真がチップに表示されます。友達の地図にこの犬の写真が表示されるのは、サインインして友達と共有している時だけです。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Text(authService.isSignedIn
                          ? "現在はサインイン中のため、友達の地図にもこの犬の写真が表示されます。"
                          : "現在はサインインしていないため、友達の地図には表示されません。後からサインインすると、その時点から友達の地図にも表示されるようになります。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    // チップの種類は写真のすぐ下に置く（2026-12-06、本人の指示）。
+                    // 別の場所（旧「地図の表示」セクション）にあったため写真を
+                    // 入れても表示方法の切り替えに気付かれなかった。保存先
+                    // （MarkerSettings／UserDefaults キー）と挙動は従来どおり。
+                    Picker("チップの種類", selection: $markerSettings.chipStyle) {
+                        ForEach(MarkerChipStyle.allCases, id: \.self) { style in
+                            Text(style.displayName).tag(style)
+                        }
+                    }
+                    .accessibilityIdentifier("markerChipStylePicker")
+                    Text("地図に出る予定・今ここのチップの見た目です。「犬種アイコン」では、犬種が未設定の犬はミックスのアイコンで表示されます。「写真」では、写真を設定した犬は写真で、写真が無い犬は犬種アイコンで表示されます。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     HStack {
@@ -239,19 +252,6 @@ struct SettingsView: View {
                     Text("自分の犬")
                 } footer: {
                     Text("任意の設定です。設定しなくても今まで通り使えます。犬種を選ぶと、地図の「犬種アイコン」で自分の犬の顔が出ます。")
-                }
-
-                Section {
-                    Picker("チップの種類", selection: $markerSettings.chipStyle) {
-                        ForEach(MarkerChipStyle.allCases, id: \.self) { style in
-                            Text(style.displayName).tag(style)
-                        }
-                    }
-                    .accessibilityIdentifier("markerChipStylePicker")
-                } header: {
-                    Text("地図の表示")
-                } footer: {
-                    Text("地図に出る予定・今ここのチップの見た目です。「犬種アイコン」では、犬種が未設定の犬はミックスのアイコンで表示されます。「写真」では、写真を設定した犬は写真で、写真が無い犬は犬種アイコンで表示されます。")
                 }
 
                 Section("デザイン") {
