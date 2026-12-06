@@ -87,11 +87,18 @@ final class AppearanceStore {
             }
         }
 
-        /// 装飾フッターの高さ（pt）。カスタム画像は既定の恐竜ハスキーと
-        /// 同じ64pt（差し替えても画面の組み立てが変わらないようにする）
+        /// 装飾フッターの高さ（pt）。カスタム画像は当初、既定の恐竜
+        /// ハスキーと同じ64ptにしていたが、実機確認（2026-12-06、build 22）
+        /// で「小さすぎる」と指摘された。カスタム画像は透明な覗き絵でなく
+        /// 四角い写真のため、同じ高さ＋波帯に隠す見せ方では縦長写真が
+        /// 恐竜の約3分の2の面積まで縮み、写真の下部も波に隠れる。
+        /// そのためカスタム時だけフッターを104pt（MonthDecorationLayout
+        /// の上限と同じ）まで広げ、写真を波の上にカードとして出す
+        /// （DecorationCustomImageLayout。切り取りはしない）。
         var footerHeight: CGFloat {
             switch self {
-            case .dino, .custom: return 64
+            case .dino: return 64
+            case .custom: return 104
             case .compact: return 56
             case .waveOnly: return 26
             }
@@ -200,6 +207,30 @@ final class AppearanceStore {
             .flatMap(DecorationStyle.init(rawValue:)) ?? Self.defaultDecorationStyle
         decorationStyle = Self.argumentValue(named: "-wmDecoration", in: launchArguments)
             .flatMap(DecorationStyle.init(rawValue:)) ?? savedDecoration
+        // 撮影専用のサンプルカスタム画像（起動引数 -wmDecorationCustomSample。
+        // RootView から起動引数が渡るのは DEBUG だけなので実利用には出ない）。
+        // CI の撮影テストでカスタム表示の大きさを実画面で測るために使う
+        if launchArguments.contains("-wmDecorationCustomSample") {
+            customImage = Self.makeSampleCustomImage()
+            decorationStyle = .custom
+        }
+    }
+
+    /// 撮影用サンプルカスタム画像（横長4:3の単純な風景画）。
+    /// 実写真の代わりに大きさ・形だけを再現するもので、保存はしない
+    private static func makeSampleCustomImage() -> UIImage {
+        let size = CGSize(width: 800, height: 600)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        return renderer.image { _ in
+            UIColor(red: 0.62, green: 0.78, blue: 0.92, alpha: 1).setFill()
+            UIRectFill(CGRect(x: 0, y: 0, width: 800, height: 380))
+            UIColor(red: 0.55, green: 0.72, blue: 0.45, alpha: 1).setFill()
+            UIRectFill(CGRect(x: 0, y: 380, width: 800, height: 220))
+            UIColor(red: 0.98, green: 0.85, blue: 0.35, alpha: 1).setFill()
+            UIBezierPath(ovalIn: CGRect(x: 620, y: 60, width: 110, height: 110)).fill()
+            UIColor(red: 0.45, green: 0.32, blue: 0.22, alpha: 1).setFill()
+            UIBezierPath(ovalIn: CGRect(x: 300, y: 240, width: 200, height: 200)).fill()
+        }
     }
 
     // MARK: - カスタム飾り画像

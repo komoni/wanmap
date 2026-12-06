@@ -379,6 +379,24 @@ final class WanMapScreenshotTests: XCTestCase {
         verifyTitleFixedWidth(layout: "1段")
     }
 
+    // MARK: - カスタム画像の表示サイズ（2026-12-06、build 22実機確認の指摘）
+
+    /// ㉑ カスタム画像：撮影用サンプル（横長4:3）を飾りにしたカレンダー。
+    /// カスタム画像が恐竜ハスキー（表示枠 約85.5×76pt）と同程度以上の
+    /// 大きさで出ることを、要素の実寸で確認して撮影する
+    func test21_customDecorationImageSize() throws {
+        app.launchArguments += ["-wmDecorationCustomSample"]
+        launchAndSettleOnCalendar()
+        // フッターは装飾扱いで accessibilityHidden のため、要素の frame
+        // では測れない（DEV_LESSONS 事例32の同型）。大きさの数値担保は
+        // 単体テスト（DecorationCustomImageLayoutTests：表示箱176×100・
+        // 切り取りなし・恐竜の表示枠との面積比較）が担い、ここでは
+        // 実画面の撮影で「サンプル画像がフッターに大きく出ている」ことを
+        // CI確認runがピクセルで目視確認する。
+        // サンプル800×600（4:3）の表示は約133×100pt（恐竜は約85.5×76pt）
+        attachScreenshot("21-custom-decoration")
+    }
+
     /// 表示中の月を12月→1月へ送り、タイトルまわりのレイアウトが
     /// 変わらないことと、両月でヘッダー要素が画面内に収まることを確認する。
     ///

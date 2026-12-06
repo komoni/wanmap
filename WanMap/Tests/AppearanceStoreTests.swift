@@ -221,6 +221,17 @@ final class AppearanceStoreTests: XCTestCase {
                                               customImage: store.customImage))
     }
 
+    func testCustomDecoration_撮影用サンプル引数ではカスタム画像が入りフッター104ptになる() {
+        // CI撮影テスト（test21）専用の起動引数。サンプルが入り、カスタム
+        // 選択＋フッター104pt（恐竜64ptより広い）になること
+        let store = AppearanceStore(defaults: defaults, documentsURL: documentsURL,
+                                    launchArguments: ["-wmDecorationCustomSample"])
+        XCTAssertNotNil(store.customImage)
+        XCTAssertEqual(store.decorationStyle, .custom)
+        XCTAssertEqual(store.decorationImageChoice, .custom)
+        XCTAssertEqual(store.decorationStyle.footerHeight, 104)
+    }
+
     func testCustomDecoration_プリセットへ切り替えても画像は残りカスタムへ戻すと使える() {
         // 画像を設定した後にプリセットへ切り替えても画像自体は残る
         // （削除の経路は「カスタム画像をやめる」だけ）

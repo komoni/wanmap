@@ -75,6 +75,47 @@ struct MonthDecorationLayout: Equatable {
     }
 }
 
+/// カスタム画像（四角い写真）のフッター表示サイズ計算。
+///
+/// 実機確認（2026-12-06、build 22）で「カスタム画像は小さすぎる。
+/// 恐竜ハスキーぐらいのサイズにして」と指摘されたことへの対応。
+/// 実測による切り分け（画像サイズから表示寸法を計算）：
+/// - 恐竜ハスキー：原画620×551を表示高さ76pt（フッター64＋12）で出し、
+///   表示枠は約85.5×76pt、中身（不透明部分）は約80×70.5pt。
+///   透明な「覗き絵」として作られているため、下部を波帯に隠しても
+///   顔の存在感は残る。
+/// - 従来のカスタム画像：同じ高さ76ptの scaledToFit のため、縦長3:4の
+///   写真は幅57pt・面積は恐竜の約67%、9:16では幅約43pt・約50%まで
+///   縮んだ。さらに四角く不透明な写真の下部約42%（32/76pt）が波帯に
+///   隠れ、上部12ptもはみ出して切れるため、被写体の中心が隠れた。
+/// 対処：カスタム画像は「覗き絵」として扱わず、波帯の上に置く写真
+/// カードとして出す。表示は下の箱に scaledToFit で切り取りなしに
+/// 収める（写真の全体が必ず見える）。箱は恐竜の表示枠より大きく取り、
+/// 代表的なアスペクト比すべてで恐竜と同程度以上の面積になるようにした
+/// （縦長9:16だけは切り取りを避けるため高さ上限で決まり面積約87%）。
+/// 保存画像の加工仕様（長辺1024px JPEG）は変えない。タブ切り替え
+/// カーテン側（170pt）は今回の対象外で従来どおり。
+struct DecorationCustomImageLayout {
+    /// 表示箱の最大幅（pt）
+    static let maxWidth: CGFloat = 176
+    /// 表示箱の最大高さ（pt）。カスタム時のフッター104ptに収まる値
+    static let maxHeight: CGFloat = 100
+
+    /// 切り取りなし（scaledToFit）で表示箱に収めた時の表示寸法。
+    /// 画像が空（幅・高さが0以下）の時は .zero
+    static func displaySize(for imageSize: CGSize) -> CGSize {
+        guard imageSize.width > 0, imageSize.height > 0 else { return .zero }
+        let scale = min(maxWidth / imageSize.width, maxHeight / imageSize.height)
+        return CGSize(width: floor(imageSize.width * scale),
+                      height: floor(imageSize.height * scale))
+    }
+
+    /// 恐竜ハスキーの表示枠（比較の基準。原画620×551を高さ76ptで表示）
+    static var dinoDisplaySize: CGSize {
+        CGSize(width: 620 * 76 / 551, height: 76)
+    }
+}
+
 /// 装飾フッターの見た目。波帯の上に恐竜ハスキーの下部を重ねて
 /// 「波から顔を出している」一体感を出す。全体が装飾扱いで、
 /// 当たり判定・読み上げの対象にしない。
@@ -118,6 +159,46 @@ struct DecorationFooterView: View {
     private var blinkEnabled: Bool { customImage == nil && imageResourceName == "husky-dino-peek" }
 
     var body: some View {
+        // カスタム画像は四角い写真のため、同梱の覗き絵と見せ方を分ける
+        // （波に隠さず、波の上に写真カードとして出す。上の
+        // DecorationCustomImageLayout の切り分けを参照）
+        if let customImage {
+            customBody(customImage)
+        } else {
+            bundledBody
+        }
+    }
+
+    /// カスタム画像の表示：波帯の上に、切り取りなしの写真カードを置く
+    private func customBody(_ image: UIImage) -> some View {
+        let size = DecorationCustomImageLayout.displaySize(for: image.size)
+        return ZStack(alignment: .bottom) {
+            waveBand
+                .allowsHitTesting(false)
+            HStack {
+                Spacer()
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: size.width, height: size.height)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10)
+                            .strokeBorder(Color.white.opacity(0.85), lineWidth: 2)
+                    }
+                    .shadow(color: WanStyle.cocoa.opacity(0.25), radius: 4, x: 0, y: 2)
+                    .padding(.trailing, 10)
+                    .padding(.bottom, 2)
+                    .accessibilityIdentifier("decorationCustomImage")
+            }
+        }
+        .frame(height: height)
+        .clipped()
+        .accessibilityHidden(true)
+    }
+
+    /// 同梱画像（恐竜ハスキー／穏やかな顔）の表示：従来どおり波から覗く形
+    private var bundledBody: some View {
         ZStack(alignment: .bottom) {
             if stage == .full, let dino = dogImage {
                 // 犬はフッター高さより少し大きく置き、下部を波帯に隠して融合させる

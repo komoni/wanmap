@@ -141,7 +141,10 @@ struct CalendarView: View {
                         .overlay(alignment: .bottomTrailing) {
                             addPlanFloatingButton
                                 .padding(.trailing, 2)
-                                .padding(.bottom, 88)
+                                // フッターの上に逃がす（恐竜64pt時は従来
+                                // どおり88pt。カスタム画像でフッターが
+                                // 104ptに広がった時はその分も逃がす）
+                                .padding(.bottom, appearanceStore.decorationStyle.footerHeight + 24)
                         }
                     }
                 }
