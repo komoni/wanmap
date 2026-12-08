@@ -1,33 +1,33 @@
 {
- "est_tokens_high": 44563,
- "est_tokens_low": 31194,
+ "est_tokens_high": 44918,
+ "est_tokens_low": 31442,
  "files": [
   {
-   "bytes": 24595,
-   "chars": 12493,
+   "bytes": 24608,
+   "chars": 12502,
    "kind": "gen",
    "label": "people INDEX（人の索引）",
    "lines": 84,
    "path": "memory/people/INDEX.md",
-   "share_pct": 28.0
+   "share_pct": 27.8
   },
   {
-   "bytes": 26308,
-   "chars": 10493,
+   "bytes": 27272,
+   "chars": 10865,
    "kind": "hand",
    "label": "AGENTS.md（全体ルール）",
-   "lines": 87,
+   "lines": 89,
    "path": "AGENTS.md",
-   "share_pct": 23.5
+   "share_pct": 24.2
   },
   {
-   "bytes": 19973,
-   "chars": 8207,
+   "bytes": 19941,
+   "chars": 8181,
    "kind": "hand",
    "label": "MEMORY.md（長期記憶）",
-   "lines": 69,
+   "lines": 70,
    "path": "MEMORY.md",
-   "share_pct": 18.4
+   "share_pct": 18.2
   },
   {
    "bytes": 14135,
@@ -36,7 +36,7 @@
    "label": "ALIGNMENT（関係の要約）",
    "lines": 38,
    "path": "dreams/alignment/derived/ALIGNMENT_SYNTHESIS.md",
-   "share_pct": 11.9
+   "share_pct": 11.8
   },
   {
    "bytes": 6961,
@@ -63,7 +63,7 @@
    "label": "SOUL.md（ persona ）",
    "lines": 16,
    "path": "SOUL.md",
-   "share_pct": 2.4
+   "share_pct": 2.3
   },
   {
    "bytes": 1197,
@@ -93,10 +93,10 @@
    "share_pct": 0.1
   }
  ],
- "generated_at": "2026-12-08 22:35 JST",
- "generated_chars": 18468,
+ "generated_at": "2026-12-09 04:35 JST",
+ "generated_chars": 18477,
  "handwritten_budget": 40000,
- "handwritten_chars": 26095,
+ "handwritten_chars": 26441,
  "history": [
   {
    "date": "2026-11-30",
@@ -338,17 +338,23 @@
    "handwritten_chars": 26095,
    "total_bytes": 101575,
    "total_chars": 44563
+  },
+  {
+   "date": "2026-12-09",
+   "handwritten_chars": 26441,
+   "total_bytes": 102520,
+   "total_chars": 44918
   }
  ],
  "over_budget": false,
  "secondary": {
   "custom_skills": 39,
   "kuro_skills": 12,
-  "memory_bytes": 46714780,
-  "memory_files": 127
+  "memory_bytes": 47288154,
+  "memory_files": 128
  },
- "total_bytes": 101575,
- "total_chars": 44563,
+ "total_bytes": 102520,
+ "total_chars": 44918,
  "zone": "注意",
  "zone_note": "太り始め。新しい恒常ルールは置き場を選んでから"
 }
