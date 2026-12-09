@@ -1,6 +1,6 @@
 {
- "est_tokens_high": 44496,
- "est_tokens_low": 31147,
+ "est_tokens_high": 44457,
+ "est_tokens_low": 31119,
  "files": [
   {
    "bytes": 24608,
@@ -21,13 +21,13 @@
    "share_pct": 24.4
   },
   {
-   "bytes": 19941,
-   "chars": 8181,
+   "bytes": 19998,
+   "chars": 8142,
    "kind": "hand",
    "label": "MEMORY.md（長期記憶）",
-   "lines": 70,
+   "lines": 69,
    "path": "MEMORY.md",
-   "share_pct": 18.4
+   "share_pct": 18.3
   },
   {
    "bytes": 12967,
@@ -93,10 +93,10 @@
    "share_pct": 0.1
   }
  ],
- "generated_at": "2026-12-09 10:35 JST",
+ "generated_at": "2026-12-09 16:35 JST",
  "generated_chars": 18055,
  "handwritten_budget": 40000,
- "handwritten_chars": 26441,
+ "handwritten_chars": 26402,
  "history": [
   {
    "date": "2026-11-30",
@@ -350,17 +350,23 @@
    "handwritten_chars": 26441,
    "total_bytes": 101352,
    "total_chars": 44496
+  },
+  {
+   "date": "2026-12-09",
+   "handwritten_chars": 26402,
+   "total_bytes": 101409,
+   "total_chars": 44457
   }
  ],
  "over_budget": false,
  "secondary": {
   "custom_skills": 39,
   "kuro_skills": 12,
-  "memory_bytes": 47434784,
+  "memory_bytes": 47683444,
   "memory_files": 128
  },
- "total_bytes": 101352,
- "total_chars": 44496,
+ "total_bytes": 101409,
+ "total_chars": 44457,
  "zone": "注意",
  "zone_note": "太り始め。新しい恒常ルールは置き場を選んでから"
 }
