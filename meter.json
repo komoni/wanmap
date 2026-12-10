@@ -1,15 +1,15 @@
 {
- "est_tokens_high": 46453,
- "est_tokens_low": 32517,
+ "est_tokens_high": 46345,
+ "est_tokens_low": 32441,
  "files": [
   {
-   "bytes": 25057,
-   "chars": 12749,
+   "bytes": 25362,
+   "chars": 12866,
    "kind": "gen",
    "label": "people INDEX（人の索引）",
-   "lines": 85,
+   "lines": 86,
    "path": "memory/people/INDEX.md",
-   "share_pct": 27.4
+   "share_pct": 27.8
   },
   {
    "bytes": 28687,
@@ -21,13 +21,13 @@
    "share_pct": 24.7
   },
   {
-   "bytes": 20609,
-   "chars": 8323,
+   "bytes": 20003,
+   "chars": 8107,
    "kind": "hand",
    "label": "MEMORY.md（長期記憶）",
    "lines": 62,
    "path": "MEMORY.md",
-   "share_pct": 17.9
+   "share_pct": 17.5
   },
   {
    "bytes": 14346,
@@ -66,8 +66,8 @@
    "share_pct": 2.3
   },
   {
-   "bytes": 1172,
-   "chars": 656,
+   "bytes": 1161,
+   "chars": 647,
    "kind": "gen",
    "label": "groups INDEX（集まりの索引）",
    "lines": 8,
@@ -93,10 +93,10 @@
    "share_pct": 0.1
   }
  ],
- "generated_at": "2026-12-10 16:35 JST",
- "generated_chars": 18820,
+ "generated_at": "2026-12-10 22:35 JST",
+ "generated_chars": 18928,
  "handwritten_budget": 40000,
- "handwritten_chars": 27633,
+ "handwritten_chars": 27417,
  "history": [
   {
    "date": "2026-11-30",
@@ -380,17 +380,23 @@
    "handwritten_chars": 27633,
    "total_bytes": 106447,
    "total_chars": 46453
+  },
+  {
+   "date": "2026-12-10",
+   "handwritten_chars": 27417,
+   "total_bytes": 106135,
+   "total_chars": 46345
   }
  ],
  "over_budget": false,
  "secondary": {
   "custom_skills": 41,
   "kuro_skills": 12,
-  "memory_bytes": 49597483,
-  "memory_files": 130
+  "memory_bytes": 49911176,
+  "memory_files": 131
  },
- "total_bytes": 106447,
- "total_chars": 46453,
+ "total_bytes": 106135,
+ "total_chars": 46345,
  "zone": "注意",
  "zone_note": "太り始め。新しい恒常ルールは置き場を選んでから"
 }
