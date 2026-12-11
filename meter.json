@@ -1,9 +1,9 @@
 {
- "est_tokens_high": 46373,
- "est_tokens_low": 32461,
+ "est_tokens_high": 46480,
+ "est_tokens_low": 32535,
  "files": [
   {
-   "bytes": 25362,
+   "bytes": 25364,
    "chars": 12866,
    "kind": "gen",
    "label": "people INDEX（人の索引）",
@@ -18,7 +18,7 @@
    "label": "AGENTS.md（全体ルール）",
    "lines": 91,
    "path": "AGENTS.md",
-   "share_pct": 24.7
+   "share_pct": 24.6
   },
   {
    "bytes": 19997,
@@ -39,13 +39,13 @@
    "share_pct": 11.7
   },
   {
-   "bytes": 7480,
-   "chars": 3482,
+   "bytes": 7729,
+   "chars": 3589,
    "kind": "hand",
    "label": "TOOLS.md（道具メモ）",
    "lines": 50,
    "path": "TOOLS.md",
-   "share_pct": 7.5
+   "share_pct": 7.7
   },
   {
    "bytes": 7501,
@@ -93,10 +93,10 @@
    "share_pct": 0.1
   }
  ],
- "generated_at": "2026-12-11 04:35 JST",
+ "generated_at": "2026-12-11 10:35 JST",
  "generated_chars": 18928,
  "handwritten_budget": 40000,
- "handwritten_chars": 27445,
+ "handwritten_chars": 27552,
  "history": [
   {
    "date": "2026-11-30",
@@ -392,17 +392,23 @@
    "handwritten_chars": 27445,
    "total_bytes": 106129,
    "total_chars": 46373
+  },
+  {
+   "date": "2026-12-11",
+   "handwritten_chars": 27552,
+   "total_bytes": 106380,
+   "total_chars": 46480
   }
  ],
  "over_budget": false,
  "secondary": {
   "custom_skills": 41,
   "kuro_skills": 12,
-  "memory_bytes": 50547036,
+  "memory_bytes": 51284125,
   "memory_files": 132
  },
- "total_bytes": 106129,
- "total_chars": 46373,
+ "total_bytes": 106380,
+ "total_chars": 46480,
  "zone": "注意",
  "zone_note": "太り始め。新しい恒常ルールは置き場を選んでから"
 }
