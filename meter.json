@@ -1,10 +1,10 @@
 {
- "est_tokens_high": 50915,
- "est_tokens_low": 35640,
+ "est_tokens_high": 50948,
+ "est_tokens_low": 35663,
  "files": [
   {
-   "bytes": 24997,
-   "chars": 12689,
+   "bytes": 25002,
+   "chars": 12702,
    "kind": "gen",
    "label": "people INDEX（人の索引）",
    "lines": 86,
@@ -66,8 +66,8 @@
    "share_pct": 2.1
   },
   {
-   "bytes": 1174,
-   "chars": 658,
+   "bytes": 1200,
+   "chars": 678,
    "kind": "gen",
    "label": "groups INDEX（集まりの索引）",
    "lines": 8,
@@ -93,8 +93,8 @@
    "share_pct": 0.1
   }
  ],
- "generated_at": "2026-12-13 16:35 JST",
- "generated_chars": 22103,
+ "generated_at": "2026-12-13 22:35 JST",
+ "generated_chars": 22136,
  "handwritten_budget": 40000,
  "handwritten_chars": 28812,
  "history": [
@@ -452,17 +452,23 @@
    "handwritten_chars": 28812,
    "total_bytes": 118774,
    "total_chars": 50915
+  },
+  {
+   "date": "2026-12-13",
+   "handwritten_chars": 28812,
+   "total_bytes": 118805,
+   "total_chars": 50948
   }
  ],
  "over_budget": false,
  "secondary": {
   "custom_skills": 41,
   "kuro_skills": 12,
-  "memory_bytes": 54355206,
+  "memory_bytes": 54386643,
   "memory_files": 134
  },
- "total_bytes": 118774,
- "total_chars": 50915,
+ "total_bytes": 118805,
+ "total_chars": 50948,
  "zone": "注意",
  "zone_note": "太り始め。新しい恒常ルールは置き場を選んでから"
 }
