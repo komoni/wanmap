@@ -1,6 +1,6 @@
 {
- "est_tokens_high": 32640,
- "est_tokens_low": 22848,
+ "est_tokens_high": 32963,
+ "est_tokens_low": 23074,
  "files": [
   {
    "bytes": 25328,
@@ -9,7 +9,7 @@
    "label": "people INDEX（人の索引）",
    "lines": 86,
    "path": "memory/people/INDEX.md",
-   "share_pct": 39.3
+   "share_pct": 38.9
   },
   {
    "bytes": 19596,
@@ -18,7 +18,7 @@
    "label": "ALIGNMENT（関係の要約）",
    "lines": 63,
    "path": "dreams/alignment/derived/ALIGNMENT_SYNTHESIS.md",
-   "share_pct": 21.5
+   "share_pct": 21.3
   },
   {
    "bytes": 8379,
@@ -27,7 +27,7 @@
    "label": "MEMORY.md（長期記憶）",
    "lines": 50,
    "path": "MEMORY.md",
-   "share_pct": 10.9
+   "share_pct": 10.8
   },
   {
    "bytes": 8158,
@@ -36,16 +36,16 @@
    "label": "AGENTS.md（全体ルール）",
    "lines": 63,
    "path": "AGENTS.md",
-   "share_pct": 10.0
+   "share_pct": 9.9
   },
   {
-   "bytes": 4947,
-   "chars": 2185,
+   "bytes": 5796,
+   "chars": 2508,
    "kind": "hand",
    "label": "TOOLS.md（道具メモ）",
-   "lines": 41,
+   "lines": 42,
    "path": "TOOLS.md",
-   "share_pct": 6.7
+   "share_pct": 7.6
   },
   {
    "bytes": 3772,
@@ -63,7 +63,7 @@
    "label": "SOUL.md（ persona ）",
    "lines": 19,
    "path": "SOUL.md",
-   "share_pct": 4.0
+   "share_pct": 3.9
   },
   {
    "bytes": 1237,
@@ -72,7 +72,7 @@
    "label": "groups INDEX（集まりの索引）",
    "lines": 8,
    "path": "memory/groups/INDEX.md",
-   "share_pct": 2.1
+   "share_pct": 2.0
   },
   {
    "bytes": 108,
@@ -93,10 +93,10 @@
    "share_pct": 0.1
   }
  ],
- "generated_at": "2026-12-17 10:35 JST",
+ "generated_at": "2026-12-17 16:35 JST",
  "generated_chars": 20509,
  "handwritten_budget": 40000,
- "handwritten_chars": 12131,
+ "handwritten_chars": 12454,
  "history": [
   {
    "date": "2026-11-30",
@@ -518,17 +518,23 @@
    "handwritten_chars": 12131,
    "total_bytes": 73568,
    "total_chars": 32640
+  },
+  {
+   "date": "2026-12-17",
+   "handwritten_chars": 12454,
+   "total_bytes": 74417,
+   "total_chars": 32963
   }
  ],
  "over_budget": false,
  "secondary": {
   "custom_skills": 42,
   "kuro_skills": 12,
-  "memory_bytes": 28663857,
+  "memory_bytes": 28766441,
   "memory_files": 142
  },
- "total_bytes": 73568,
- "total_chars": 32640,
+ "total_bytes": 74417,
+ "total_chars": 32963,
  "zone": "快適",
  "zone_note": "まだ余裕がある大きさ"
 }
