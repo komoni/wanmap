@@ -1,6 +1,6 @@
 {
- "est_tokens_high": 35550,
- "est_tokens_low": 24885,
+ "est_tokens_high": 36699,
+ "est_tokens_low": 25689,
  "files": [
   {
    "bytes": 25983,
@@ -9,25 +9,25 @@
    "label": "people INDEX（人の索引）",
    "lines": 88,
    "path": "memory/people/INDEX.md",
-   "share_pct": 36.8
+   "share_pct": 35.7
   },
   {
-   "bytes": 22763,
-   "chars": 8169,
+   "bytes": 25391,
+   "chars": 9101,
    "kind": "gen",
    "label": "ALIGNMENT（関係の要約）",
-   "lines": 64,
+   "lines": 65,
    "path": "dreams/alignment/derived/ALIGNMENT_SYNTHESIS.md",
-   "share_pct": 23.0
+   "share_pct": 24.8
   },
   {
-   "bytes": 10708,
-   "chars": 4424,
+   "bytes": 11239,
+   "chars": 4641,
    "kind": "hand",
    "label": "MEMORY.md（長期記憶）",
-   "lines": 59,
+   "lines": 60,
    "path": "MEMORY.md",
-   "share_pct": 12.4
+   "share_pct": 12.6
   },
   {
    "bytes": 8545,
@@ -36,7 +36,7 @@
    "label": "AGENTS.md（全体ルール）",
    "lines": 63,
    "path": "AGENTS.md",
-   "share_pct": 9.6
+   "share_pct": 9.3
   },
   {
    "bytes": 6119,
@@ -45,7 +45,7 @@
    "label": "TOOLS.md（道具メモ）",
    "lines": 43,
    "path": "TOOLS.md",
-   "share_pct": 7.5
+   "share_pct": 7.3
   },
   {
    "bytes": 3772,
@@ -54,7 +54,7 @@
    "label": "PROACTIVE_PREFERENCES（先回りの好み）",
    "lines": 40,
    "path": "PROACTIVE_PREFERENCES.md",
-   "share_pct": 4.8
+   "share_pct": 4.7
   },
   {
    "bytes": 2000,
@@ -63,7 +63,7 @@
    "label": "SOUL.md（ persona ）",
    "lines": 19,
    "path": "SOUL.md",
-   "share_pct": 3.6
+   "share_pct": 3.5
   },
   {
    "bytes": 1215,
@@ -72,7 +72,7 @@
    "label": "groups INDEX（集まりの索引）",
    "lines": 8,
    "path": "memory/groups/INDEX.md",
-   "share_pct": 1.9
+   "share_pct": 1.8
   },
   {
    "bytes": 108,
@@ -93,10 +93,10 @@
    "share_pct": 0.1
   }
  ],
- "generated_at": "2026-12-18 22:35 JST",
- "generated_chars": 21927,
+ "generated_at": "2026-12-19 04:35 JST",
+ "generated_chars": 22859,
  "handwritten_budget": 40000,
- "handwritten_chars": 13623,
+ "handwritten_chars": 13840,
  "history": [
   {
    "date": "2026-11-30",
@@ -548,17 +548,23 @@
    "handwritten_chars": 13623,
    "total_bytes": 81256,
    "total_chars": 35550
+  },
+  {
+   "date": "2026-12-19",
+   "handwritten_chars": 13840,
+   "total_bytes": 84415,
+   "total_chars": 36699
   }
  ],
  "over_budget": false,
  "secondary": {
-  "custom_skills": 43,
+  "custom_skills": 44,
   "kuro_skills": 12,
-  "memory_bytes": 29196766,
-  "memory_files": 159
+  "memory_bytes": 29271181,
+  "memory_files": 160
  },
- "total_bytes": 81256,
- "total_chars": 35550,
+ "total_bytes": 84415,
+ "total_chars": 36699,
  "zone": "快適",
  "zone_note": "まだ余裕がある大きさ"
 }
