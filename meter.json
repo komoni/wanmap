@@ -1,33 +1,33 @@
 {
- "est_tokens_high": 37457,
- "est_tokens_low": 26219,
+ "est_tokens_high": 37403,
+ "est_tokens_low": 26182,
  "files": [
   {
-   "bytes": 25983,
-   "chars": 13087,
+   "bytes": 25575,
+   "chars": 12935,
    "kind": "gen",
    "label": "people INDEX（人の索引）",
    "lines": 88,
    "path": "memory/people/INDEX.md",
-   "share_pct": 34.9
+   "share_pct": 34.6
   },
   {
-   "bytes": 25391,
-   "chars": 9101,
+   "bytes": 23244,
+   "chars": 8382,
    "kind": "gen",
    "label": "ALIGNMENT（関係の要約）",
-   "lines": 65,
+   "lines": 68,
    "path": "dreams/alignment/derived/ALIGNMENT_SYNTHESIS.md",
-   "share_pct": 24.3
+   "share_pct": 22.4
   },
   {
-   "bytes": 13169,
-   "chars": 5397,
+   "bytes": 15209,
+   "chars": 6202,
    "kind": "hand",
    "label": "MEMORY.md（長期記憶）",
-   "lines": 68,
+   "lines": 74,
    "path": "MEMORY.md",
-   "share_pct": 14.4
+   "share_pct": 16.6
   },
   {
    "bytes": 8545,
@@ -63,11 +63,11 @@
    "label": "SOUL.md（ persona ）",
    "lines": 19,
    "path": "SOUL.md",
-   "share_pct": 3.4
+   "share_pct": 3.5
   },
   {
-   "bytes": 1215,
-   "chars": 671,
+   "bytes": 1245,
+   "chars": 683,
    "kind": "gen",
    "label": "groups INDEX（集まりの索引）",
    "lines": 8,
@@ -93,10 +93,10 @@
    "share_pct": 0.1
   }
  ],
- "generated_at": "2026-12-19 16:35 JST",
- "generated_chars": 22859,
+ "generated_at": "2026-12-19 22:35 JST",
+ "generated_chars": 22000,
  "handwritten_budget": 40000,
- "handwritten_chars": 14598,
+ "handwritten_chars": 15403,
  "history": [
   {
    "date": "2026-11-30",
@@ -560,17 +560,23 @@
    "handwritten_chars": 14598,
    "total_bytes": 86239,
    "total_chars": 37457
+  },
+  {
+   "date": "2026-12-19",
+   "handwritten_chars": 15403,
+   "total_bytes": 85754,
+   "total_chars": 37403
   }
  ],
  "over_budget": false,
  "secondary": {
-  "custom_skills": 44,
+  "custom_skills": 45,
   "kuro_skills": 12,
-  "memory_bytes": 29327945,
-  "memory_files": 160
+  "memory_bytes": 29360661,
+  "memory_files": 161
  },
- "total_bytes": 86239,
- "total_chars": 37457,
+ "total_bytes": 85754,
+ "total_chars": 37403,
  "zone": "快適",
  "zone_note": "まだ余裕がある大きさ"
 }
