@@ -1,6 +1,6 @@
 {
- "est_tokens_high": 37403,
- "est_tokens_low": 26182,
+ "est_tokens_high": 38112,
+ "est_tokens_low": 26678,
  "files": [
   {
    "bytes": 25575,
@@ -9,7 +9,7 @@
    "label": "people INDEX（人の索引）",
    "lines": 88,
    "path": "memory/people/INDEX.md",
-   "share_pct": 34.6
+   "share_pct": 33.9
   },
   {
    "bytes": 23244,
@@ -18,16 +18,16 @@
    "label": "ALIGNMENT（関係の要約）",
    "lines": 68,
    "path": "dreams/alignment/derived/ALIGNMENT_SYNTHESIS.md",
-   "share_pct": 22.4
+   "share_pct": 22.0
   },
   {
-   "bytes": 15209,
-   "chars": 6202,
+   "bytes": 17087,
+   "chars": 6911,
    "kind": "hand",
    "label": "MEMORY.md（長期記憶）",
-   "lines": 74,
+   "lines": 79,
    "path": "MEMORY.md",
-   "share_pct": 16.6
+   "share_pct": 18.1
   },
   {
    "bytes": 8545,
@@ -36,7 +36,7 @@
    "label": "AGENTS.md（全体ルール）",
    "lines": 63,
    "path": "AGENTS.md",
-   "share_pct": 9.1
+   "share_pct": 8.9
   },
   {
    "bytes": 6013,
@@ -45,7 +45,7 @@
    "label": "TOOLS.md（道具メモ）",
    "lines": 43,
    "path": "TOOLS.md",
-   "share_pct": 7.1
+   "share_pct": 7.0
   },
   {
    "bytes": 3772,
@@ -54,7 +54,7 @@
    "label": "PROACTIVE_PREFERENCES（先回りの好み）",
    "lines": 40,
    "path": "PROACTIVE_PREFERENCES.md",
-   "share_pct": 4.6
+   "share_pct": 4.5
   },
   {
    "bytes": 2000,
@@ -63,7 +63,7 @@
    "label": "SOUL.md（ persona ）",
    "lines": 19,
    "path": "SOUL.md",
-   "share_pct": 3.5
+   "share_pct": 3.4
   },
   {
    "bytes": 1245,
@@ -93,10 +93,10 @@
    "share_pct": 0.1
   }
  ],
- "generated_at": "2026-12-19 22:35 JST",
+ "generated_at": "2026-12-20 04:35 JST",
  "generated_chars": 22000,
  "handwritten_budget": 40000,
- "handwritten_chars": 15403,
+ "handwritten_chars": 16112,
  "history": [
   {
    "date": "2026-11-30",
@@ -566,17 +566,23 @@
    "handwritten_chars": 15403,
    "total_bytes": 85754,
    "total_chars": 37403
+  },
+  {
+   "date": "2026-12-20",
+   "handwritten_chars": 16112,
+   "total_bytes": 87632,
+   "total_chars": 38112
   }
  ],
  "over_budget": false,
  "secondary": {
   "custom_skills": 45,
   "kuro_skills": 12,
-  "memory_bytes": 29360661,
-  "memory_files": 161
+  "memory_bytes": 29487259,
+  "memory_files": 162
  },
- "total_bytes": 85754,
- "total_chars": 37403,
+ "total_bytes": 87632,
+ "total_chars": 38112,
  "zone": "快適",
  "zone_note": "まだ余裕がある大きさ"
 }
