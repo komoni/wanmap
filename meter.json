@@ -1,6 +1,6 @@
 {
- "est_tokens_high": 38620,
- "est_tokens_low": 27034,
+ "est_tokens_high": 39297,
+ "est_tokens_low": 27507,
  "files": [
   {
    "bytes": 25575,
@@ -9,7 +9,7 @@
    "label": "people INDEX（人の索引）",
    "lines": 88,
    "path": "memory/people/INDEX.md",
-   "share_pct": 33.5
+   "share_pct": 32.9
   },
   {
    "bytes": 23244,
@@ -18,16 +18,16 @@
    "label": "ALIGNMENT（関係の要約）",
    "lines": 68,
    "path": "dreams/alignment/derived/ALIGNMENT_SYNTHESIS.md",
-   "share_pct": 21.7
+   "share_pct": 21.3
   },
   {
-   "bytes": 17781,
-   "chars": 7175,
+   "bytes": 19404,
+   "chars": 7852,
    "kind": "hand",
    "label": "MEMORY.md（長期記憶）",
-   "lines": 80,
+   "lines": 85,
    "path": "MEMORY.md",
-   "share_pct": 18.6
+   "share_pct": 20.0
   },
   {
    "bytes": 9225,
@@ -36,7 +36,7 @@
    "label": "AGENTS.md（全体ルール）",
    "lines": 64,
    "path": "AGENTS.md",
-   "share_pct": 9.4
+   "share_pct": 9.3
   },
   {
    "bytes": 6013,
@@ -45,7 +45,7 @@
    "label": "TOOLS.md（道具メモ）",
    "lines": 43,
    "path": "TOOLS.md",
-   "share_pct": 6.9
+   "share_pct": 6.8
   },
   {
    "bytes": 3772,
@@ -72,7 +72,7 @@
    "label": "groups INDEX（集まりの索引）",
    "lines": 8,
    "path": "memory/groups/INDEX.md",
-   "share_pct": 1.8
+   "share_pct": 1.7
   },
   {
    "bytes": 108,
@@ -93,10 +93,10 @@
    "share_pct": 0.1
   }
  ],
- "generated_at": "2026-12-20 10:35 JST",
+ "generated_at": "2026-12-20 16:35 JST",
  "generated_chars": 22000,
  "handwritten_budget": 40000,
- "handwritten_chars": 16620,
+ "handwritten_chars": 17297,
  "history": [
   {
    "date": "2026-11-30",
@@ -578,17 +578,23 @@
    "handwritten_chars": 16620,
    "total_bytes": 89006,
    "total_chars": 38620
+  },
+  {
+   "date": "2026-12-20",
+   "handwritten_chars": 17297,
+   "total_bytes": 90629,
+   "total_chars": 39297
   }
  ],
  "over_budget": false,
  "secondary": {
   "custom_skills": 45,
   "kuro_skills": 12,
-  "memory_bytes": 29598070,
+  "memory_bytes": 29644727,
   "memory_files": 162
  },
- "total_bytes": 89006,
- "total_chars": 38620,
+ "total_bytes": 90629,
+ "total_chars": 39297,
  "zone": "快適",
  "zone_note": "まだ余裕がある大きさ"
 }
