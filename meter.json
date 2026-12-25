@@ -93,7 +93,7 @@
    "share_pct": 0.1
   }
  ],
- "generated_at": "2026-12-25 04:35 JST",
+ "generated_at": "2026-12-25 10:35 JST",
  "generated_chars": 30645,
  "handwritten_budget": 40000,
  "handwritten_chars": 16790,
@@ -668,7 +668,7 @@
  "secondary": {
   "custom_skills": 50,
   "kuro_skills": 12,
-  "memory_bytes": 30876259,
+  "memory_bytes": 30855693,
   "memory_files": 173
  },
  "total_bytes": 113042,
