@@ -84,7 +84,7 @@
    "share_pct": 0.1
   }
  ],
- "generated_at": "2026-12-31 22:35 JST",
+ "generated_at": "2027-01-01 04:35 JST",
  "generated_chars": 35570,
  "handwritten_budget": 40000,
  "handwritten_chars": 16941,
@@ -761,14 +761,20 @@
    "handwritten_chars": 16941,
    "total_bytes": 125806,
    "total_chars": 52511
+  },
+  {
+   "date": "2027-01-01",
+   "handwritten_chars": 16941,
+   "total_bytes": 125806,
+   "total_chars": 52511
   }
  ],
  "over_budget": false,
  "secondary": {
   "custom_skills": 57,
   "kuro_skills": 12,
-  "memory_bytes": 31833692,
-  "memory_files": 188
+  "memory_bytes": 31855215,
+  "memory_files": 189
  },
  "total_bytes": 125806,
  "total_chars": 52511,
