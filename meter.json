@@ -1,10 +1,10 @@
 {
- "est_tokens_high": 52511,
- "est_tokens_low": 36757,
+ "est_tokens_high": 52553,
+ "est_tokens_low": 36787,
  "files": [
   {
-   "bytes": 54577,
-   "chars": 19843,
+   "bytes": 54443,
+   "chars": 19881,
    "kind": "gen",
    "label": "ALIGNMENT（関係の要約）",
    "lines": 80,
@@ -12,11 +12,11 @@
    "share_pct": 37.8
   },
   {
-   "bytes": 29673,
-   "chars": 15008,
+   "bytes": 29722,
+   "chars": 15033,
    "kind": "gen",
    "label": "people INDEX（人の索引）",
-   "lines": 98,
+   "lines": 99,
    "path": "memory/people/INDEX.md",
    "share_pct": 28.6
   },
@@ -57,13 +57,13 @@
    "share_pct": 2.5
   },
   {
-   "bytes": 1309,
-   "chars": 719,
+   "bytes": 1264,
+   "chars": 698,
    "kind": "gen",
    "label": "groups INDEX（集まりの索引）",
    "lines": 8,
    "path": "memory/groups/INDEX.md",
-   "share_pct": 1.4
+   "share_pct": 1.3
   },
   {
    "bytes": 212,
@@ -84,8 +84,8 @@
    "share_pct": 0.1
   }
  ],
- "generated_at": "2027-01-01 16:35 JST",
- "generated_chars": 35570,
+ "generated_at": "2027-01-01 22:35 JST",
+ "generated_chars": 35612,
  "handwritten_budget": 40000,
  "handwritten_chars": 16941,
  "history": [
@@ -767,17 +767,23 @@
    "handwritten_chars": 16941,
    "total_bytes": 125806,
    "total_chars": 52511
+  },
+  {
+   "date": "2027-01-01",
+   "handwritten_chars": 16941,
+   "total_bytes": 125676,
+   "total_chars": 52553
   }
  ],
  "over_budget": false,
  "secondary": {
   "custom_skills": 59,
   "kuro_skills": 12,
-  "memory_bytes": 31904212,
-  "memory_files": 189
+  "memory_bytes": 31934757,
+  "memory_files": 190
  },
- "total_bytes": 125806,
- "total_chars": 52511,
+ "total_bytes": 125676,
+ "total_chars": 52553,
  "zone": "注意",
  "zone_note": "太り始め。新しい恒常ルールは置き場を選んでから"
 }
