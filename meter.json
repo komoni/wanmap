@@ -1,24 +1,24 @@
 {
- "est_tokens_high": 52553,
- "est_tokens_low": 36787,
+ "est_tokens_high": 52904,
+ "est_tokens_low": 37032,
  "files": [
   {
-   "bytes": 54443,
-   "chars": 19881,
+   "bytes": 54542,
+   "chars": 19970,
    "kind": "gen",
    "label": "ALIGNMENT（関係の要約）",
    "lines": 80,
    "path": "dreams/alignment/derived/ALIGNMENT_SYNTHESIS.md",
-   "share_pct": 37.8
+   "share_pct": 37.7
   },
   {
-   "bytes": 29722,
-   "chars": 15033,
+   "bytes": 30309,
+   "chars": 15297,
    "kind": "gen",
    "label": "people INDEX（人の索引）",
-   "lines": 99,
+   "lines": 101,
    "path": "memory/people/INDEX.md",
-   "share_pct": 28.6
+   "share_pct": 28.9
   },
   {
    "bytes": 18793,
@@ -27,7 +27,7 @@
    "label": "MEMORY.md（長期記憶）",
    "lines": 80,
    "path": "MEMORY.md",
-   "share_pct": 14.3
+   "share_pct": 14.2
   },
   {
    "bytes": 9905,
@@ -54,11 +54,11 @@
    "label": "SOUL.md（ persona ）",
    "lines": 19,
    "path": "SOUL.md",
-   "share_pct": 2.5
+   "share_pct": 2.4
   },
   {
-   "bytes": 1264,
-   "chars": 698,
+   "bytes": 1252,
+   "chars": 696,
    "kind": "gen",
    "label": "groups INDEX（集まりの索引）",
    "lines": 8,
@@ -84,8 +84,8 @@
    "share_pct": 0.1
   }
  ],
- "generated_at": "2027-01-02 16:35 JST",
- "generated_chars": 35612,
+ "generated_at": "2027-01-02 22:35 JST",
+ "generated_chars": 35963,
  "handwritten_budget": 40000,
  "handwritten_chars": 16941,
  "history": [
@@ -779,17 +779,23 @@
    "handwritten_chars": 16941,
    "total_bytes": 125676,
    "total_chars": 52553
+  },
+  {
+   "date": "2027-01-02",
+   "handwritten_chars": 16941,
+   "total_bytes": 126350,
+   "total_chars": 52904
   }
  ],
  "over_budget": false,
  "secondary": {
   "custom_skills": 59,
   "kuro_skills": 12,
-  "memory_bytes": 31976560,
-  "memory_files": 191
+  "memory_bytes": 32009326,
+  "memory_files": 193
  },
- "total_bytes": 125676,
- "total_chars": 52553,
+ "total_bytes": 126350,
+ "total_chars": 52904,
  "zone": "注意",
  "zone_note": "太り始め。新しい恒常ルールは置き場を選んでから"
 }
